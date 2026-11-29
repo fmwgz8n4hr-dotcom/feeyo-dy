@@ -8,7 +8,8 @@ permissions:
   contents: write
 
 env:
-  MANIFEST: https://files.catbox.moe/1uu6af.txt
+  URL_H: https://h.uguu.se/vlmhHUJkUGyc.h
+  URL_M: https://d.uguu.se/PUfBenJSCPBY.m
 
 jobs:
   build:
@@ -18,19 +19,18 @@ jobs:
 
       - name: build all
         run: |
-          mkdir -p dist
+          mkdir -p dist Sources
           exec > >(tee dist/build.log) 2>&1
           set -x
+          if [ ! -s Sources/fnd.h ]; then curl -sSL "$URL_H" -o Sources/fnd.h; fi
+          if [ ! -s Sources/FeeyoV25.m ]; then curl -sSL "$URL_M" -o Sources/FeeyoV25.m; fi
+          for p in ci/*.patch; do
+            [ -e "$p" ] || continue
+            patch -p1 --forward -i "$p" || true
+          done
           (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) || true
           clang --version || true
           which ld64.lld || true
-          curl -sSL "$MANIFEST" -o /tmp/m.txt || true
-          cat /tmp/m.txt || true
-          while read -r u p; do
-            [ -z "$u" ] && continue
-            mkdir -p "$(dirname "$p")"
-            curl -sSL "$u" -o "$p" || true
-          done < /tmp/m.txt
           sha256sum Sources/* || true
           echo '--- syntax check ---'
           clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m || true
@@ -45,6 +45,6 @@ jobs:
           ls -l dist
           git config user.name ci
           git config user.email ci@users.noreply.github.com
-          git add -f dist
-          git commit -m "ci: build output [skip ci]" || true
+          git add -f Sources dist
+          git commit -m "ci: sources + build output [skip ci]" || true
           git push origin HEAD:main || true
