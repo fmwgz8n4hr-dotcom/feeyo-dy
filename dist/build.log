@@ -1,3 +1,10 @@
++ '[' '!' -s Sources/fnd.h ']'
++ curl -sSL https://h.uguu.se/vlmhHUJkUGyc.h -o Sources/fnd.h
++ '[' '!' -s Sources/FeeyoV25.m ']'
++ curl -sSL https://d.uguu.se/PUfBenJSCPBY.m -o Sources/FeeyoV25.m
++ for p in ci/*.patch
++ '[' -e 'ci/*.patch' ']'
++ continue
 + command -v ld64.lld
 + sudo apt-get update -qq
 + sudo apt-get install -y lld
@@ -12,7 +19,7 @@ Need to get 3524 B of archives.
 After this operation, 19.5 kB of additional disk space will be used.
 Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
 Get:2 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 lld amd64 1:21.1.6-71 [3524 B]
-Fetched 3524 B in 0s (131 kB/s)
+Fetched 3524 B in 0s (88.9 kB/s)
 Selecting previously unselected package lld:amd64.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214389 files and directories currently installed.)
 Preparing to unpack .../lld_1%3a21.1.6-71_amd64v3.deb ...
@@ -40,255 +47,116 @@ Thread model: posix
 InstalledDir: /usr/lib/llvm-21/bin
 + which ld64.lld
 /usr/bin/ld64.lld
-+ curl -sSL https://files.catbox.moe/1uu6af.txt -o /tmp/m.txt
-+ cat /tmp/m.txt
-https://files.catbox.moe/eo298s.h Sources/fnd.h
-https://files.catbox.moe/4qje1z.m Sources/FeeyoV25.m
-+ read -r u p
-+ '[' -z https://files.catbox.moe/eo298s.h ']'
-++ dirname Sources/fnd.h
-+ mkdir -p Sources
-+ curl -sSL https://files.catbox.moe/eo298s.h -o Sources/fnd.h
-+ read -r u p
-+ '[' -z https://files.catbox.moe/4qje1z.m ']'
-++ dirname Sources/FeeyoV25.m
-+ mkdir -p Sources
-+ curl -sSL https://files.catbox.moe/4qje1z.m -o Sources/FeeyoV25.m
-+ read -r u p
 + sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/probe.m
 24c3609720c27e23759ab163541fe281deb6a6564c5820641e35713f8e258cc0  Sources/FeeyoV25.m
-3d290df77eb2646efe6af6a58fa5c8c1c4f90f276eb329c78d32c57e4da7969f  Sources/fnd.h
+38d25fa0fb12b025570bcadc006ea12d17ccf3b933f22e55417425a327e83cb1  Sources/fnd.h
 449bc62b8f73cac3fb6b1eb328291d4ac108768dfc501c535cbb3681a619f866  Sources/probe.m
 + echo '--- syntax check ---'
 --- syntax check ---
 + clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m
 In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:44:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   44 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
+Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
+   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
       |           ^
-Sources/fnd.h:44:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/fnd.h:50:8: error: unknown type name 'IMP'
-   50 | extern IMP method_getImplementation(Method m);
-      |        ^
-Sources/fnd.h:51:8: error: unknown type name 'IMP'
-   51 | extern IMP method_setImplementation(Method m, IMP imp);
-      |        ^
-Sources/fnd.h:51:47: error: unknown type name 'IMP'
-   51 | extern IMP method_setImplementation(Method m, IMP imp);
-      |                                               ^
-Sources/fnd.h:53:8: error: unknown type name 'IMP'
-   53 | extern IMP imp_implementationWithBlock(void *block);
-      |        ^
-Sources/fnd.h:54:50: error: unknown type name 'IMP'
-   54 | extern BOOL class_addMethod(Class cls, SEL name, IMP imp, const char *types);
-      |                                                  ^
-Sources/fnd.h:55:8: error: unknown type name 'IMP'
-   55 | extern IMP class_replaceMethod(Class cls, SEL name, IMP imp, const char *types);
-      |        ^
-Sources/fnd.h:55:53: error: unknown type name 'IMP'
-   55 | extern IMP class_replaceMethod(Class cls, SEL name, IMP imp, const char *types);
-      |                                                     ^
-Sources/fnd.h:56:73: error: unknown type name 'size_t'
-   56 | extern Class objc_allocateClassPair(Class superclass, const char *name, size_t extra);
-      |                                                                         ^
-Sources/fnd.h:98:4: error: expected a type
-   98 | - (NSString *)stringValue;
-      |    ^
-Sources/fnd.h:106:21: error: expected a type
-  106 | - (id)initWithData:(NSData *)d encoding:(NSStringEncoding)e;
-      |                     ^
-Sources/fnd.h:107:4: error: expected a type
-  107 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e;
-      |    ^
-Sources/fnd.h:111:4: error: expected a type
-  111 | - (NSArray *)componentsSeparatedByString:(NSString *)s;
-      |    ^
-Sources/fnd.h:120:4: error: expected a type
-  120 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e allowLossyConversion:(BOOL)l;
-      |    ^
-Sources/fnd.h:374:49: error: unknown type name 'size_t'
-  374 |                                const void *key, size_t keyLen, const void *iv,
-      |                                                 ^
-Sources/fnd.h:375:52: error: unknown type name 'size_t'
-  375 |                                const void *dataIn, size_t dataInLength,
-      |                                                    ^
-Sources/fnd.h:376:47: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                               ^
-Sources/fnd.h:376:72: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                                                        ^
-Sources/fnd.h:389:32: error: unknown type name 'size_t'
-  389 | extern int snprintf(char *buf, size_t n, const char *fmt, ...);
-      |                                ^
-Sources/fnd.h:390:21: error: unknown type name 'size_t'
-  390 | extern void *malloc(size_t n);
-      |                     ^
-fatal error: too many errors emitted, stopping now [-ferror-limit=]
-1 warning and 20 errors generated.
+Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
+Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
+  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+      |                                           ^~~~~~~~~~~~~~
+Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
+  499 |             step();
+      |             ^~~~
+Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
+  467 |     step = ^{
+      |     ^~~~
+2 warnings and 1 error generated.
 + true
 + echo '--- full build ---'
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-      |                     ^
-Sources/fnd.h:107:4: error: expected a type
-  107 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e;
-      |    ^
-Sources/fnd.h:111:4: error: expected a type
-  111 | - (NSArray *)componentsSeparatedByString:(NSString *)s;
-      |    ^
-Sources/fnd.h:120:4: error: expected a type
-  120 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e allowLossyConversion:(BOOL)l;
-      |    ^
-Sources/fnd.h:374:49: error: unknown type name 'size_t'
-  374 |                                const void *key, size_t keyLen, const void *iv,
-      |                                                 ^
-Sources/fnd.h:375:52: error: unknown type name 'size_t'
-  375 |                                const void *dataIn, size_t dataInLength,
-      |                                                    ^
-Sources/fnd.h:376:47: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                               ^
-Sources/fnd.h:376:72: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                                                        ^
-Sources/fnd.h:389:32: error: unknown type name 'size_t'
-  389 | extern int snprintf(char *buf, size_t n, const char *fmt, ...);
-      |                                ^
-Sources/fnd.h:390:21: error: unknown type name 'size_t'
-  390 | extern void *malloc(size_t n);
-      |                     ^
-fatal error: too many errors emitted, stopping now [-ferror-limit=]
-1 warning and 20 errors generated.
+In file included from Sources/FeeyoV25.m:9:
+Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
+   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
+      |           ^
+Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
+Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
+  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+      |                                           ^~~~~~~~~~~~~~
+Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
+  499 |             step();
+      |             ^~~~
+Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
+  467 |     step = ^{
+      |     ^~~~
+2 warnings and 1 error generated.
 FAIL: lld + dynamic_lookup + adhoc
 --- try: lld + dynamic_lookup
-      |                     ^
-Sources/fnd.h:107:4: error: expected a type
-  107 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e;
-      |    ^
-Sources/fnd.h:111:4: error: expected a type
-  111 | - (NSArray *)componentsSeparatedByString:(NSString *)s;
-      |    ^
-Sources/fnd.h:120:4: error: expected a type
-  120 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e allowLossyConversion:(BOOL)l;
-      |    ^
-Sources/fnd.h:374:49: error: unknown type name 'size_t'
-  374 |                                const void *key, size_t keyLen, const void *iv,
-      |                                                 ^
-Sources/fnd.h:375:52: error: unknown type name 'size_t'
-  375 |                                const void *dataIn, size_t dataInLength,
-      |                                                    ^
-Sources/fnd.h:376:47: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                               ^
-Sources/fnd.h:376:72: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                                                        ^
-Sources/fnd.h:389:32: error: unknown type name 'size_t'
-  389 | extern int snprintf(char *buf, size_t n, const char *fmt, ...);
-      |                                ^
-Sources/fnd.h:390:21: error: unknown type name 'size_t'
-  390 | extern void *malloc(size_t n);
-      |                     ^
-fatal error: too many errors emitted, stopping now [-ferror-limit=]
-1 warning and 20 errors generated.
+In file included from Sources/FeeyoV25.m:9:
+Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
+   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
+      |           ^
+Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
+Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
+  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+      |                                           ^~~~~~~~~~~~~~
+Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
+  499 |             step();
+      |             ^~~~
+Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
+  467 |     step = ^{
+      |     ^~~~
+2 warnings and 1 error generated.
 FAIL: lld + dynamic_lookup
 --- try: default ld + dynamic_lookup
-      |                     ^
-Sources/fnd.h:107:4: error: expected a type
-  107 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e;
-      |    ^
-Sources/fnd.h:111:4: error: expected a type
-  111 | - (NSArray *)componentsSeparatedByString:(NSString *)s;
-      |    ^
-Sources/fnd.h:120:4: error: expected a type
-  120 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e allowLossyConversion:(BOOL)l;
-      |    ^
-Sources/fnd.h:374:49: error: unknown type name 'size_t'
-  374 |                                const void *key, size_t keyLen, const void *iv,
-      |                                                 ^
-Sources/fnd.h:375:52: error: unknown type name 'size_t'
-  375 |                                const void *dataIn, size_t dataInLength,
-      |                                                    ^
-Sources/fnd.h:376:47: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                               ^
-Sources/fnd.h:376:72: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                                                        ^
-Sources/fnd.h:389:32: error: unknown type name 'size_t'
-  389 | extern int snprintf(char *buf, size_t n, const char *fmt, ...);
-      |                                ^
-Sources/fnd.h:390:21: error: unknown type name 'size_t'
-  390 | extern void *malloc(size_t n);
-      |                     ^
-fatal error: too many errors emitted, stopping now [-ferror-limit=]
-1 warning and 20 errors generated.
+In file included from Sources/FeeyoV25.m:9:
+Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
+   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
+      |           ^
+Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
+Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
+  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+      |                                           ^~~~~~~~~~~~~~
+Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
+  499 |             step();
+      |             ^~~~
+Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
+  467 |     step = ^{
+      |     ^~~~
+2 warnings and 1 error generated.
 FAIL: default ld + dynamic_lookup
 --- try: default ld + platform_version
-      |                     ^
-Sources/fnd.h:107:4: error: expected a type
-  107 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e;
-      |    ^
-Sources/fnd.h:111:4: error: expected a type
-  111 | - (NSArray *)componentsSeparatedByString:(NSString *)s;
-      |    ^
-Sources/fnd.h:120:4: error: expected a type
-  120 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e allowLossyConversion:(BOOL)l;
-      |    ^
-Sources/fnd.h:374:49: error: unknown type name 'size_t'
-  374 |                                const void *key, size_t keyLen, const void *iv,
-      |                                                 ^
-Sources/fnd.h:375:52: error: unknown type name 'size_t'
-  375 |                                const void *dataIn, size_t dataInLength,
-      |                                                    ^
-Sources/fnd.h:376:47: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                               ^
-Sources/fnd.h:376:72: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                                                        ^
-Sources/fnd.h:389:32: error: unknown type name 'size_t'
-  389 | extern int snprintf(char *buf, size_t n, const char *fmt, ...);
-      |                                ^
-Sources/fnd.h:390:21: error: unknown type name 'size_t'
-  390 | extern void *malloc(size_t n);
-      |                     ^
-fatal error: too many errors emitted, stopping now [-ferror-limit=]
-1 warning and 20 errors generated.
+In file included from Sources/FeeyoV25.m:9:
+Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
+   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
+      |           ^
+Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
+Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
+  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+      |                                           ^~~~~~~~~~~~~~
+Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
+  499 |             step();
+      |             ^~~~
+Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
+  467 |     step = ^{
+      |     ^~~~
+2 warnings and 1 error generated.
 FAIL: default ld + platform_version
 --- try: plain dynamiclib
-      |                     ^
-Sources/fnd.h:107:4: error: expected a type
-  107 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e;
-      |    ^
-Sources/fnd.h:111:4: error: expected a type
-  111 | - (NSArray *)componentsSeparatedByString:(NSString *)s;
-      |    ^
-Sources/fnd.h:120:4: error: expected a type
-  120 | - (NSData *)dataUsingEncoding:(NSStringEncoding)e allowLossyConversion:(BOOL)l;
-      |    ^
-Sources/fnd.h:374:49: error: unknown type name 'size_t'
-  374 |                                const void *key, size_t keyLen, const void *iv,
-      |                                                 ^
-Sources/fnd.h:375:52: error: unknown type name 'size_t'
-  375 |                                const void *dataIn, size_t dataInLength,
-      |                                                    ^
-Sources/fnd.h:376:47: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                               ^
-Sources/fnd.h:376:72: error: unknown type name 'size_t'
-  376 |                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
-      |                                                                        ^
-Sources/fnd.h:389:32: error: unknown type name 'size_t'
-  389 | extern int snprintf(char *buf, size_t n, const char *fmt, ...);
-      |                                ^
-Sources/fnd.h:390:21: error: unknown type name 'size_t'
-  390 | extern void *malloc(size_t n);
-      |                     ^
-fatal error: too many errors emitted, stopping now [-ferror-limit=]
-1 warning and 20 errors generated.
+In file included from Sources/FeeyoV25.m:9:
+Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
+   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
+      |           ^
+Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
+Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
+  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+      |                                           ^~~~~~~~~~~~~~
+Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
+  499 |             step();
+      |             ^~~~
+Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
+  467 |     step = ^{
+      |     ^~~~
+2 warnings and 1 error generated.
 FAIL: plain dynamiclib
 ALL BUILD STRATEGIES FAILED
 + true

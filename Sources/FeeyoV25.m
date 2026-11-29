@@ -1,0 +1,631 @@
+/* FeeyoV25.dylib —— 飞常准 进港排队「全天」补全（进程内实现）
+ *
+ * 与 QX 脚本 feeyo_v25.js 等价：拦截 /airport/inqueuev5 的响应，
+ * 主动翻 /airport/screenList 取全天到达，合并排序、乘客数/延误回填、按原格式回写。
+ *
+ * 编译：clang -target arm64-apple-ios14.0 -dynamiclib -fuse-ld=lld -nostdlib \
+ *        -undefined dynamic_lookup -fobjc-arc（见 build.sh）
+ */
+#import "fnd.h"
+
+static NSString *const kSK   = @"veoxpcaCPEmj9jeHc7ya4yoAb8UuzXrD";
+static const char     kAESKey[17] = "ce77c4ff557fb4b1";
+static NSString *const kPaxKey  = @"feeyo_pax_v25";
+static NSString *const kPoolKey = @"feeyo_pool_v25";
+static NSString *const kMark    = @"X-Feeyo-Internal";
+static NSString *const kUA = @"Mozilla/5.0 (iPhone; CPU iPhone OS 17_1_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+static const double kPoolTTL = 150000.0;
+
+static void fd_log(NSString *s)
+{
+    NSLog(@"[feeyo v25] %@", s ?: @"(nil)");
+}
+
+/* ---------- 基础工具 ---------- */
+
+static NSString *fd_str(id v)
+{
+    if (!v) return nil;
+    if ([v isKindOfClass:[NSString class]]) return (NSString *)v;
+    if ([v isKindOfClass:[NSNumber class]]) return [(NSNumber *)v stringValue];
+    return nil;
+}
+
+static BOOL fd_in(NSString *s, NSArray *set)
+{
+    for (NSUInteger i = 0; i < [set count]; i++) {
+        if ([s isEqualToString:(NSString *)[set objectAtIndex:i]]) return YES;
+    }
+    return NO;
+}
+
+static NSString *fd_trim(NSString *s)
+{
+    if (!s) return @"";
+    return [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+static NSString *fd_md5hex(NSString *s)
+{
+    NSData *d = [s dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char md[16];
+    CC_MD5([d bytes], (unsigned int)[d length], md);
+    char hex[33];
+    for (int i = 0; i < 16; i++) snprintf(hex + i * 2, 3, "%02x", md[i]);
+    hex[32] = 0;
+    return [NSString stringWithUTF8String:hex];
+}
+
+static NSData *fd_aes(NSData *in, BOOL dec)
+{
+    if (!in || [in length] == 0) return nil;
+    size_t cap = [in length] + 16;
+    NSMutableData *out = [NSMutableData dataWithCapacity:cap];
+    [out setLength:cap];
+    size_t moved = 0;
+    CCCrypt(dec ? kCCDecrypt : kCCEncrypt, kCCAlgorithmAES, kCCOptionECBMode,
+            kAESKey, 16, NULL, [in bytes], [in length],
+            [out mutableBytes], cap, &moved);
+    [out setLength:moved];
+    return out;
+}
+
+static id fd_json_parse(NSString *s)
+{
+    if (!s || [s length] == 0) return nil;
+    NSError *err = nil;
+    id r = [NSJSONSerialization JSONObjectWithData:[s dataUsingEncoding:NSUTF8StringEncoding]
+                                           options:NSJSONReadingMutableContainers
+                                             error:&err];
+    return r;
+}
+
+/* 返回 @[根对象, 模式] 模式为 @"json" 或 @"aes" */
+static NSArray *fd_decode(NSString *body)
+{
+    NSString *t = fd_trim(body);
+    if ([t hasPrefix:@"{"]) {
+        id o = fd_json_parse(t);
+        if ([o isKindOfClass:[NSDictionary class]]) return @[o, @"json"];
+    }
+    NSString *b64 = [t stringByReplacingOccurrencesOfString:@"\n" withString:@""];
+    b64 = [b64 stringByReplacingOccurrencesOfString:@"\r" withString:@""];
+    b64 = [b64 stringByReplacingOccurrencesOfString:@" " withString:@""];
+    NSData *raw = [[NSData alloc] initWithBase64EncodedString:b64 options:1];
+    if (!raw) raw = [[NSData alloc] initWithBase64EncodedString:b64 options:0];
+    if (!raw || [raw length] < 16 || ([raw length] % 16) != 0) return nil;
+    NSData *pt = fd_aes(raw, YES);
+    if (!pt || [pt length] == 0) return nil;
+    NSString *txt = [[NSString alloc] initWithData:pt encoding:NSUTF8StringEncoding];
+    if (!txt) return nil;
+    id o = fd_json_parse(fd_trim(txt));
+    if ([o isKindOfClass:[NSDictionary class]]) return @[o, @"aes"];
+    id o2 = fd_json_parse(txt);
+    if ([o2 isKindOfClass:[NSDictionary class]]) return @[o2, @"aes"];
+    return nil;
+}
+
+static NSString *fd_encode(id obj, NSString *mode)
+{
+    NSError *err = nil;
+    if ([mode isEqualToString:@"json"]) {
+        NSData *d = [NSJSONSerialization dataWithJSONObject:obj options:0 error:&err];
+        if (!d) return nil;
+        return [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+    }
+    NSData *jd = [NSJSONSerialization dataWithJSONObject:obj options:NSJSONWritingPrettyPrinted error:&err];
+    if (!jd) return nil;
+    NSUInteger padded = (([jd length] + 15) / 16) * 16;
+    NSMutableData *buf = [NSMutableData dataWithCapacity:padded];
+    [buf appendData:jd];
+    while ([buf length] < padded) {
+        unsigned char nine = 9;
+        [buf appendBytes:&nine length:1];
+    }
+    NSData *ct = fd_aes(buf, NO);
+    if (!ct) return nil;
+    return [ct base64EncodedStringWithOptions:0];
+}
+
+static NSMutableDictionary *fd_query(NSString *url)
+{
+    NSMutableDictionary *o = [NSMutableDictionary dictionary];
+    if (!url) return o;
+    NSArray *parts = [url componentsSeparatedByString:@"?"];
+    if ([parts count] < 2) return o;
+    NSString *qs = [parts objectAtIndex:1];
+    NSArray *pairs = [qs componentsSeparatedByString:@"&"];
+    for (NSUInteger i = 0; i < [pairs count]; i++) {
+        NSString *kv = [pairs objectAtIndex:i];
+        if ([kv length] == 0) continue;
+        NSString *dec = [kv stringByRemovingPercentEncoding];
+        if (dec) kv = dec;
+        NSArray *one = [kv componentsSeparatedByString:@"="];
+        NSString *k = [one objectAtIndex:0];
+        NSMutableString *v = [NSMutableString string];
+        for (NSUInteger j = 1; j < [one count]; j++) {
+            if (j > 1) [v appendString:@"="];
+            [v appendString:[one objectAtIndex:j]];
+        }
+        [o setObject:v forKey:k];
+    }
+    return o;
+}
+
+static NSString *fd_fnum(id it)
+{
+    if (![it isKindOfClass:[NSDictionary class]]) return nil;
+    NSString *fn = fd_str([(NSDictionary *)it objectForKey:@"fnum"]);
+    if (!fn) fn = fd_str([(NSDictionary *)it objectForKey:@"flightNumber"]);
+    if (!fn) return nil;
+    fn = [fn uppercaseString];
+    fn = [fn stringByReplacingOccurrencesOfString:@" " withString:@""];
+    return [fn length] ? fn : nil;
+}
+
+static NSString *fd_ymd(void)
+{
+    NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    [f setDateFormat:@"yyyy-MM-dd"];
+    return [f stringFromDate:[NSDate date]];
+}
+
+static NSString *fd_hhmm(double ts)
+{
+    if (ts <= 0) return @"";
+    NSDate *d = [NSDate dateWithTimeIntervalSince1970:ts];
+    NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    [f setDateFormat:@"HH:mm"];
+    return [f stringFromDate:d];
+}
+
+static double fd_today_start(void)
+{
+    NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    [f setDateFormat:@"yyyy-MM-dd 00:00:00"];
+    NSString *s = [f stringFromDate:[NSDate date]];
+    NSDate *d = [f dateFromString:s];
+    return d ? [d timeIntervalSince1970] : 0;
+}
+
+static int fd_learn(NSMutableDictionary *pax, NSDictionary *data)
+{
+    NSArray *keys = @[@"list", @"preFly", @"preFlight", @"prolist", @"queueList"];
+    int n = 0;
+    for (NSUInteger i = 0; i < [keys count]; i++) {
+        id a = [data objectForKey:[keys objectAtIndex:i]];
+        if (![a isKindOfClass:[NSArray class]]) continue;
+        for (NSUInteger j = 0; j < [(NSArray *)a count]; j++) {
+            id it = [(NSArray *)a objectAtIndex:j];
+            if (![it isKindOfClass:[NSDictionary class]]) continue;
+            NSString *fn = fd_fnum(it);
+            if (!fn) continue;
+            NSString *p = fd_str([(NSDictionary *)it objectForKey:@"passager"]);
+            NSString *y = fd_str([(NSDictionary *)it objectForKey:@"yw"]);
+            if (!p && !y) continue;
+            [pax setObject:@{ @"p": (p ?: @""), @"y": (y ?: @"") } forKey:fn];
+            n++;
+        }
+    }
+    return n;
+}
+
+/* ---------- HTTP ---------- */
+
+static void fd_api_get(NSDictionary *params, void (^cb)(NSDictionary *json))
+{
+    NSArray *ks = [[params allKeys] sortedArrayUsingComparator:^NSInteger(id a, id b) {
+        return [(NSString *)a compare:(NSString *)b];
+    }];
+    NSMutableString *raw = [NSMutableString string];
+    for (NSUInteger i = 0; i < [ks count]; i++) {
+        NSString *k = [ks objectAtIndex:i];
+        if (i) [raw appendString:@"&"];
+        [raw appendString:k];
+        [raw appendString:@"="];
+        [raw appendString:(fd_str([params objectForKey:k]) ?: @"")];
+    }
+    NSString *sig = fd_md5hex([raw stringByAppendingString:kSK]);
+
+    NSMutableDictionary *p = [NSMutableDictionary dictionaryWithDictionary:params];
+    [p setObject:sig forKey:@"signature"];
+    NSArray *ks2 = [[p allKeys] sortedArrayUsingComparator:^NSInteger(id a, id b) {
+        return [(NSString *)a compare:(NSString *)b];
+    }];
+    NSMutableString *qs = [NSMutableString string];
+    for (NSUInteger i = 0; i < [ks2 count]; i++) {
+        NSString *k = [ks2 objectAtIndex:i];
+        if (i) [qs appendString:@"&"];
+        [qs appendString:k];
+        [qs appendString:@"="];
+        [qs appendString:(fd_str([p objectForKey:k]) ?: @"")];
+    }
+    NSString *url = [@"https://app.variflight.com/airport/screenList?" stringByAppendingString:qs];
+
+    NSMutableURLRequest *req = [[NSMutableURLRequest alloc] initWithURL:[NSURL URLWithString:url]];
+    [req setValue:kUA forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"*/*" forHTTPHeaderField:@"Accept"];
+    [req setValue:@"1" forHTTPHeaderField:kMark];
+    [req setTimeoutInterval:20.0];
+
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession]
+        dataTaskWithRequest:req
+          completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+            NSDictionary *o = nil;
+            if (d && !e) {
+                NSString *txt = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+                id j = fd_json_parse(txt);
+                if ([j isKindOfClass:[NSDictionary class]]) o = j;
+            }
+            if (cb) cb(o);
+          }];
+    [task resume];
+}
+
+/* ---------- 合并与回写 ---------- */
+
+static double fd_skey(NSDictionary *o)
+{
+    double ts = [[o objectForKey:@"arrivalEstimateTimestamp"] doubleValue];
+    if (ts <= 0) ts = [[o objectForKey:@"arrivalPlanTimestamp"] doubleValue];
+    if (ts > 0) return ts;
+    NSString *s = fd_str([o objectForKey:@"arrEst"]);
+    if (s && [s length] == 5) {
+        NSArray *hm = [s componentsSeparatedByString:@":"];
+        if ([hm count] == 2) {
+            double h = [[hm objectAtIndex:0] doubleValue];
+            double m = [[hm objectAtIndex:1] doubleValue];
+            double t0 = fd_today_start();
+            if (t0 > 0 && h >= 0 && h < 24) return t0 + h * 3600.0 + m * 60.0;
+        }
+    }
+    return 9e12;
+}
+
+static id fd_mk(id tpl, NSDictionary *it, NSString *today)
+{
+    NSMutableDictionary *o = [NSMutableDictionary dictionary];
+    if (![tpl isKindOfClass:[NSDictionary class]]) return o;
+    NSArray *ks = [(NSDictionary *)tpl allKeys];
+    for (NSUInteger i = 0; i < [ks count]; i++) {
+        NSString *tk = [ks objectAtIndex:i];
+        id tv = [(NSDictionary *)tpl objectForKey:tk];
+        NSString *lk = [tk lowercaseString];
+        id v = nil;
+        if (fd_in(lk, @[@"fnum", @"flightnum", @"flightno", @"flightnumber"])) v = [it objectForKey:@"fn"];
+        else if (fd_in(lk, @[@"dep", @"depcode", @"departurecode"])) v = [it objectForKey:@"dep"];
+        else if (fd_in(lk, @[@"arr", @"arrcode", @"arrivalcode"])) v = [it objectForKey:@"arr"];
+        else if (fd_in(lk, @[@"departure", @"depcityname"])) v = [it objectForKey:@"depName"];
+        else if ([lk isEqualToString:@"flightstatus"]) v = [it objectForKey:@"status"];
+        else if ([lk isEqualToString:@"arrest"]) v = fd_hhmm([[it objectForKey:@"ts"] doubleValue]);
+        else if (fd_in(lk, @[@"passager", @"passagernum"])) v = [it objectForKey:@"passager"];
+        else if (fd_in(lk, @[@"yw", @"delay"])) v = [it objectForKey:@"yw"];
+        else if ([lk isEqualToString:@"date"]) v = today;
+        else if ([lk isEqualToString:@"arrivalplantimestamp"]) v = [it objectForKey:@"plan"];
+        else if ([lk isEqualToString:@"arrivalestimatetimestamp"]) v = [it objectForKey:@"est"];
+        else if ([lk hasSuffix:@"timestamp"]) v = @0;
+        else if ([tv isKindOfClass:[NSNumber class]]) v = @0;
+        else v = @"";
+        [o setObject:(v ?: @"") forKey:tk];
+    }
+    return o;
+}
+
+static void fd_emit(id root, NSMutableDictionary *data, NSArray *items,
+                    NSDictionary *pax, NSDictionary *landed,
+                    NSString *today, NSString *apt, NSString *mode,
+                    NSString *tag, void (^done)(NSString *))
+{
+    NSArray *orig = [data objectForKey:@"list"];
+    NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
+    NSMutableDictionary *have = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < [all count]; i++) {
+        NSString *fn = fd_fnum([all objectAtIndex:i]);
+        if (fn) [have setObject:@1 forKey:fn];
+    }
+    id tpl = [all count] ? [all objectAtIndex:0] : @{};
+    int extra = 0;
+    for (NSUInteger i = 0; i < [items count]; i++) {
+        NSDictionary *it = [items objectAtIndex:i];
+        NSString *fn = fd_str([it objectForKey:@"fn"]);
+        if (!fn || [have objectForKey:fn] || [landed objectForKey:fn]) continue;
+        [have setObject:@1 forKey:fn];
+        [all addObject:fd_mk(tpl, it, today)];
+        extra++;
+    }
+    [all sortUsingComparator:^NSInteger(id a, id b) {
+        double x = fd_skey((NSDictionary *)a);
+        double y = fd_skey((NSDictionary *)b);
+        if (x < y) return NSOrderedAscending;
+        if (x > y) return NSOrderedDescending;
+        return NSOrderedSame;
+    }];
+    [data setObject:all forKey:@"list"];
+
+    if ([data objectForKey:@"tip"]) [data setObject:@"" forKey:@"tip"];
+    if ([data objectForKey:@"showPassager"]) [data setObject:@YES forKey:@"showPassager"];
+    if ([data objectForKey:@"showTerminal"]) [data setObject:@YES forKey:@"showTerminal"];
+    if ([data objectForKey:@"notifyState"]) [data setObject:@NO forKey:@"notifyState"];
+    id pp = [data objectForKey:@"proplus"];
+    if (pp && [pp isKindOfClass:[NSDictionary class]]) {
+        [(NSMutableDictionary *)pp setObject:@1 forKey:@"status"];
+        [(NSMutableDictionary *)pp setObject:@"" forKey:@"explain"];
+    }
+
+    NSString *nb = fd_encode(root, mode);
+    fd_log([NSString stringWithFormat:@"%@ %@ total=%lu +%d len=%lu", apt, tag,
+            (unsigned long)[all count], extra, (unsigned long)[(nb ?: @"") length]]);
+    if (done) done(nb);
+}
+
+/* ---------- 主流程 ---------- */
+
+static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
+{
+    NSArray *dec = fd_decode(body);
+    if (!dec) { if (done) done(nil); return; }
+    id root = [dec objectAtIndex:0];
+    NSString *mode = [dec objectAtIndex:1];
+    id dataObj = [root isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)root objectForKey:@"data"] : nil;
+    if (![dataObj isKindOfClass:[NSDictionary class]]) dataObj = root;
+    NSMutableDictionary *data = (NSMutableDictionary *)dataObj;
+    NSArray *list = [data objectForKey:@"list"];
+    if (![list isKindOfClass:[NSArray class]] || [list count] == 0) { if (done) done(nil); return; }
+
+    NSUserDefaults *def = [NSUserDefaults standardUserDefaults];
+    id paxRaw = [def objectForKey:kPaxKey];
+    NSMutableDictionary *pax = [paxRaw isKindOfClass:[NSDictionary class]]
+        ? [NSMutableDictionary dictionaryWithDictionary:(NSDictionary *)paxRaw]
+        : [NSMutableDictionary dictionary];
+    fd_learn(pax, data);
+    [def setObject:pax forKey:kPaxKey];
+
+    NSMutableDictionary *q = fd_query(url);
+    NSString *apt = [fd_str([q objectForKey:@"airport"]) uppercaseString];
+    if (!apt || [apt length] == 0) { if (done) done(nil); return; }
+    NSString *today = fd_ymd();
+
+    NSMutableDictionary *landed = [NSMutableDictionary dictionary];
+    id pf = [data objectForKey:@"preFly"];
+    if (![pf isKindOfClass:[NSArray class]]) pf = [data objectForKey:@"preFlight"];
+    if ([pf isKindOfClass:[NSArray class]]) {
+        for (NSUInteger i = 0; i < [(NSArray *)pf count]; i++) {
+            NSString *f = fd_fnum([(NSArray *)pf objectAtIndex:i]);
+            if (f) [landed setObject:@1 forKey:f];
+        }
+    }
+
+    id poolRaw = [def objectForKey:kPoolKey];
+    NSMutableDictionary *pool = [poolRaw isKindOfClass:[NSDictionary class]]
+        ? [NSMutableDictionary dictionaryWithDictionary:(NSDictionary *)poolRaw]
+        : [NSMutableDictionary dictionary];
+    NSString *poolKey = [NSString stringWithFormat:@"%@_%@", apt, today];
+
+    NSArray *keep = @[@"airport", @"appKey", @"appType", @"arr", @"channelID", @"date", @"dep",
+                      @"device", @"deviceID", @"deviceType", @"deviceVersion", @"devicetimezone",
+                      @"fnum", @"isVip", @"isYn", @"language", @"memberLevel", @"proplus",
+                      @"token", @"uid", @"uniqueID", @"userLevel", @"version"];
+    NSMutableDictionary *bp = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < [keep count]; i++) {
+        NSString *k = [keep objectAtIndex:i];
+        id v = [q objectForKey:k];
+        if (v) [bp setObject:v forKey:k];
+    }
+
+    id ent = [pool objectForKey:poolKey];
+    if (ent && [ent isKindOfClass:[NSDictionary class]]) {
+        id items = [(NSDictionary *)ent objectForKey:@"items"];
+        double tt = [[(NSDictionary *)ent objectForKey:@"t"] doubleValue];
+        double now = [[NSDate date] timeIntervalSince1970] * 1000.0;
+        if (items && [items isKindOfClass:[NSArray class]] && (now - tt) < kPoolTTL) {
+            fd_emit(root, data, (NSArray *)items, pax, landed, today, apt, mode, @"cache", done);
+            return;
+        }
+    }
+
+    __block NSMutableDictionary *out = [NSMutableDictionary dictionary];
+    __block double cursor = fd_today_start();
+    __block int pages = 0;
+    __block void (^step)(void);
+
+    void (^finish)(void) = ^{
+        NSMutableArray *items = [NSMutableArray array];
+        NSArray *oks = [out allKeys];
+        double now = [[NSDate date] timeIntervalSince1970];
+        for (NSUInteger i = 0; i < [oks count]; i++) {
+            NSString *k = [oks objectAtIndex:i];
+            NSDictionary *x = [out objectForKey:k];
+            NSString *st = fd_str([x objectForKey:@"flightStatus"]) ?: @"";
+            NSString *stl = [st lowercaseString];
+            if ([stl containsString:@"cancel"] || [st hasPrefix:@"取消"]) continue;
+            if (fd_in(st, @[@"到达", @"已到达", @"落地", @"已落地"])) continue;
+            if ([[x objectForKey:@"arrivalActualTimestamp"] doubleValue] > 0) continue;
+            double est = [[x objectForKey:@"arrivalEstimateTimestamp"] doubleValue];
+            double plan = [[x objectForKey:@"arrivalPlanTimestamp"] doubleValue];
+            double ts = (est > 0) ? est : plan;
+            if (ts <= 0) continue;
+            if (ts < now - 600) continue;
+            NSDictionary *pc = [pax objectForKey:k];
+            [items addObject:@{
+                @"fn": k, @"ts": @(ts), @"plan": @(plan), @"est": @(est),
+                @"dep": fd_str([x objectForKey:@"departureCode"]) ?: @"",
+                @"arr": fd_str([x objectForKey:@"arrivalCode"]) ?: @"",
+                @"depName": fd_str([x objectForKey:@"departure"]) ?: @"",
+                @"status": st,
+                @"passager": fd_str([pc objectForKey:@"p"]) ?: @"",
+                @"yw": fd_str([pc objectForKey:@"y"]) ?: @""
+            }];
+        }
+        double nowMs = [[NSDate date] timeIntervalSince1970] * 1000.0;
+        [pool setObject:@{ @"t": @(nowMs), @"items": items } forKey:poolKey];
+        [def setObject:pool forKey:kPoolKey];
+        [def synchronize];
+        fd_emit(root, data, items, pax, landed, today, apt, mode,
+                [NSString stringWithFormat:@"fresh%d", pages], done);
+    };
+
+    step = ^{
+        if (pages >= 14) { finish(); return; }
+        pages++;
+        NSMutableDictionary *p = [NSMutableDictionary dictionaryWithDictionary:bp];
+        [p setObject:@"0" forKey:@"out"];
+        [p setObject:[NSString stringWithFormat:@"%.0f", cursor] forKey:@"timeNode"];
+        fd_api_get(p, ^(NSDictionary *r) {
+            NSDictionary *rd = nil;
+            if (r) {
+                id d = [r objectForKey:@"data"];
+                if ([d isKindOfClass:[NSDictionary class]]) rd = (NSDictionary *)d;
+            }
+            id code = [r objectForKey:@"code"];
+            NSArray *lst = rd ? [rd objectForKey:@"list"] : nil;
+            if (!r || ![code isKindOfClass:[NSNumber class]] || [(NSNumber *)code intValue] != 0
+                || ![lst isKindOfClass:[NSArray class]] || [lst count] == 0) {
+                finish();
+                return;
+            }
+            double last = 0;
+            for (NSUInteger j = 0; j < [lst count]; j++) {
+                NSDictionary *x = [lst objectAtIndex:j];
+                NSString *num = fd_fnum(x);
+                double ap = [[x objectForKey:@"arrivalPlanTimestamp"] doubleValue];
+                if (ap > last) last = ap;
+                if (!num || [out objectForKey:num]) continue;
+                NSString *ac = fd_str([x objectForKey:@"arrivalCode"]);
+                if (ac && ![[ac uppercaseString] isEqualToString:apt]) continue;
+                [out setObject:x forKey:num];
+            }
+            if (last <= 0 || last + 60.0 <= cursor) { finish(); return; }
+            cursor = last + 60.0;
+            step();
+        });
+    };
+    step();
+}
+
+/* ---------- 拦截一：NSURLProtocol ---------- */
+
+@interface FeeyoURLProtocol : NSURLProtocol
+@end
+
+@implementation FeeyoURLProtocol
+
++ (BOOL)canInitWithRequest:(NSURLRequest *)request
+{
+    NSString *u = [[request URL] absoluteString];
+    if (!u || ![u containsString:@"/airport/inqueuev5"]) return NO;
+    if ([NSURLProtocol propertyForKey:kMark inRequest:request]) return NO;
+    return YES;
+}
+
++ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request
+{
+    return request;
+}
+
+- (void)startLoading
+{
+    NSURLRequest *orig = [self request];
+    NSMutableURLRequest *req = [[NSMutableURLRequest alloc] initWithURL:[orig URL]];
+    [req setHTTPMethod:@"GET"];
+    id hdrs = [orig allHTTPHeaderFields];
+    if ([hdrs isKindOfClass:[NSDictionary class]]) {
+        NSArray *ks = [(NSDictionary *)hdrs allKeys];
+        for (NSUInteger i = 0; i < [ks count]; i++) {
+            NSString *k = [ks objectAtIndex:i];
+            [req setValue:fd_str([(NSDictionary *)hdrs objectForKey:k]) forHTTPHeaderField:k];
+        }
+    }
+    [req setValue:@"1" forHTTPHeaderField:kMark];
+    [req setTimeoutInterval:20.0];
+
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession]
+        dataTaskWithRequest:req
+          completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+            if (e) { [self.client URLProtocol:self didFailWithError:e]; return; }
+            NSString *body = d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] : nil;
+            NSString *u = [[orig URL] absoluteString];
+            fd_process(body, u, ^(NSString *nb) {
+                NSData *outData = nb ? [nb dataUsingEncoding:NSUTF8StringEncoding] : d;
+                NSHTTPURLResponse *nr = nil;
+                if ([r isKindOfClass:[NSHTTPURLResponse class]]) {
+                    NSMutableDictionary *h = [NSMutableDictionary dictionaryWithDictionary:[(NSHTTPURLResponse *)r allHeaderFields]];
+                    [h setObject:[NSString stringWithFormat:@"%lu", (unsigned long)[outData length]] forKey:@"Content-Length"];
+                    nr = [[NSHTTPURLResponse alloc] initWithURL:[r URL]
+                                                     statusCode:[(NSHTTPURLResponse *)r statusCode]
+                                                    HTTPVersion:@"HTTP/1.1"
+                                                   headerFields:h];
+                }
+                [self.client URLProtocol:self didReceiveResponse:(nr ?: r) cacheStoragePolicy:0];
+                if (outData) [self.client URLProtocol:self didLoadData:outData];
+                [self.client URLProtocolDidFinishLoading:self];
+            });
+          }];
+    [task resume];
+}
+
+- (void)stopLoading
+{
+}
+
+@end
+
+/* ---------- 拦截二：NSURLSession completionHandler ---------- */
+
+static IMP gOrigDataTaskCompletion = NULL;
+
+static id fd_dataTaskWithRequestCompletion(id self, SEL _cmd, NSURLRequest *req, id handler)
+{
+    NSString *u = [[req URL] absoluteString];
+    BOOL hit = (u && [u containsString:@"/airport/inqueuev5"]
+                && ![req valueForHTTPHeaderField:kMark]);
+    if (!hit) {
+        return ((id (*)(id, SEL, NSURLRequest *, id))gOrigDataTaskCompletion)(self, _cmd, req, handler);
+    }
+    void (^h)(NSData *, NSURLResponse *, NSError *) = handler;
+    void (^wrapped)(NSData *, NSURLResponse *, NSError *) = ^(NSData *d, NSURLResponse *r, NSError *e) {
+        if (!h) return;
+        if (!d || e) { h(d, r, e); return; }
+        NSString *body = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+        fd_process(body, u, ^(NSString *nb) {
+            h(nb ? [nb dataUsingEncoding:NSUTF8StringEncoding] : d, r, e);
+        });
+    };
+    return ((id (*)(id, SEL, NSURLRequest *, id))gOrigDataTaskCompletion)(self, _cmd, req, wrapped);
+}
+
+static void fd_swizzle_session(void)
+{
+    Class base = objc_getClass("NSURLSession");
+    if (!base) return;
+    SEL sel = sel_registerName("dataTaskWithRequest:completionHandler:");
+    Method m = class_getInstanceMethod(base, sel);
+    if (m) gOrigDataTaskCompletion = method_setImplementation(m, (IMP)fd_dataTaskWithRequestCompletion);
+    if (!gOrigDataTaskCompletion) return;
+
+    int n = objc_getClassList(NULL, 0);
+    if (n <= 0) return;
+    Class *buf = (Class *)malloc(sizeof(Class) * (size_t)n);
+    n = objc_getClassList(buf, n);
+    for (int i = 0; i < n; i++) {
+        Class c = buf[i];
+        BOOL derived = NO;
+        for (Class s = class_getSuperclass(c); s; s = class_getSuperclass(s)) {
+            if (s == base) { derived = YES; break; }
+        }
+        if (!derived) continue;
+        Method mm = class_getInstanceMethod(c, sel);
+        if (mm) method_setImplementation(mm, (IMP)fd_dataTaskWithRequestCompletion);
+    }
+    free(buf);
+}
+
+/* ---------- 入口 ---------- */
+
+__attribute__((constructor)) static void feeyo_init(void)
+{
+    @autoreleasepool {
+        fd_log(@"dylib loaded");
+        [NSURLProtocol registerClass:[FeeyoURLProtocol class]];
+        fd_swizzle_session();
+    }
+}
