@@ -56,7 +56,6 @@ extern Class objc_getMetaClass(const char *name);
 extern SEL sel_registerName(const char *name);
 extern const char *sel_getName(SEL sel);
 extern id objc_msgSend(id self, SEL op, ...);
-extern id objc_msgSendSuper(void *superv, SEL op, ...);
 extern int objc_getClassList(Class *buffer, int count);
 extern Class class_getSuperclass(Class cls);
 extern const char *class_getName(Class cls);
@@ -180,6 +179,7 @@ __attribute__((objc_root_class))
 @interface NSMutableArray : NSArray
 + (instancetype)array;
 + (instancetype)arrayWithCapacity:(NSUInteger)c;
++ (instancetype)arrayWithArray:(NSArray *)a;
 - (void)addObject:(id)o;
 - (void)addObjectsFromArray:(NSArray *)a;
 - (void)removeObjectAtIndex:(NSUInteger)i;
@@ -188,6 +188,7 @@ __attribute__((objc_root_class))
 @end
 
 @interface NSDictionary : NSObject
++ (instancetype)dictionary;
 + (instancetype)dictionaryWithObjects:(const id *)objs forKeys:(const id *)keys count:(NSUInteger)cnt;
 + (instancetype)dictionaryWithObject:(id)o forKey:(id)k;
 - (id)objectForKey:(id)k;

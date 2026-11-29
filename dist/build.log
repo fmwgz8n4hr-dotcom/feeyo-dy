@@ -1,4 +1,4 @@
-+ rm -f dist/FeeyoV25.dylib dist/probe.dylib
++ rm -f dist/FeeyoV25.dylib
 + read -r u p
 + '[' -z https://n.uguu.se/ZEiZAFySZGCT.h ']'
 ++ dirname Sources/md5.h
@@ -49,7 +49,7 @@ d41d8cd98f00b204e9800998ecf8427e
 OK: lld + dynamic_lookup + adhoc -> build/FeeyoV25.dylib (110832 bytes)
 + ls -l build
 total 64
--rwxr-xr-x 1 runner runner 110832 Nov 29 13:22 FeeyoV25.dylib
+-rwxr-xr-x 1 runner runner 110832 Nov 29 13:24 FeeyoV25.dylib
 + file build/FeeyoV25.dylib
 build/FeeyoV25.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
 + cp -v build/FeeyoV25.dylib dist/
