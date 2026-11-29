@@ -16,36 +16,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: toolchain
+      - name: build all
         run: |
+          mkdir -p dist
+          exec > >(tee dist/build.log) 2>&1
+          set -x
           (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) || true
           clang --version || true
           which ld64.lld || true
-
-      - name: fetch sources
-        run: |
-          set -eux
-          curl -sSL "$MANIFEST" -o /tmp/m.txt
-          cat /tmp/m.txt
+          curl -sSL "$MANIFEST" -o /tmp/m.txt || true
+          cat /tmp/m.txt || true
           while read -r u p; do
             [ -z "$u" ] && continue
             mkdir -p "$(dirname "$p")"
-            curl -sSL "$u" -o "$p"
+            curl -sSL "$u" -o "$p" || true
           done < /tmp/m.txt
-          ls -l Sources || true
-          sha256sum Sources/* 2>/dev/null || true
-
-      - name: build
-        run: |
-          set -eux
+          sha256sum Sources/* || true
+          echo '--- syntax check ---'
+          clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m || true
+          echo '--- full build ---'
           bash build.sh || true
           ls -l build || true
           file build/*.dylib 2>/dev/null || true
+          cp -v build/*.dylib dist/ 2>/dev/null || true
 
       - name: publish
         run: |
-          mkdir -p dist
-          cp -v build/*.dylib dist/ 2>/dev/null || true
           ls -l dist
           git config user.name ci
           git config user.email ci@users.noreply.github.com
