@@ -1,10 +1,9 @@
-+ '[' '!' -s Sources/fnd.h ']'
-+ curl -sSL https://h.uguu.se/vlmhHUJkUGyc.h -o Sources/fnd.h
-+ '[' '!' -s Sources/FeeyoV25.m ']'
-+ curl -sSL https://d.uguu.se/PUfBenJSCPBY.m -o Sources/FeeyoV25.m
-+ for p in ci/*.patch
-+ '[' -e 'ci/*.patch' ']'
-+ continue
+++ sed -n 1p ci/urls.txt
++ H=https://h.uguu.se/MvVDtKHwKzvu.h
+++ sed -n 2p ci/urls.txt
++ M=https://h.uguu.se/yWPMrsxWYLAK.m
++ curl -sSL https://h.uguu.se/MvVDtKHwKzvu.h -o Sources/fnd.h
++ curl -sSL https://h.uguu.se/yWPMrsxWYLAK.m -o Sources/FeeyoV25.m
 + command -v ld64.lld
 + sudo apt-get update -qq
 + sudo apt-get install -y lld
@@ -14,14 +13,14 @@ Reading state information...
 Solving dependencies...
 The following NEW packages will be installed:
   lld
-0 upgraded, 1 newly installed, 0 to remove and 38 not upgraded.
+0 upgraded, 1 newly installed, 0 to remove and 33 not upgraded.
 Need to get 3524 B of archives.
 After this operation, 19.5 kB of additional disk space will be used.
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
-Get:2 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 lld amd64 1:21.1.6-71 [3524 B]
-Fetched 3524 B in 0s (88.9 kB/s)
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Get:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 lld amd64 1:21.1.6-71 [3524 B]
+Fetched 3524 B in 0s (101 kB/s)
 Selecting previously unselected package lld:amd64.
-(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214389 files and directories currently installed.)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214066 files and directories currently installed.)
 Preparing to unpack .../lld_1%3a21.1.6-71_amd64v3.deb ...
 Unpacking lld:amd64 (1:21.1.6-71) ...
 Setting up lld:amd64 (1:21.1.6-71) ...
@@ -48,121 +47,21 @@ InstalledDir: /usr/lib/llvm-21/bin
 + which ld64.lld
 /usr/bin/ld64.lld
 + sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/probe.m
-24c3609720c27e23759ab163541fe281deb6a6564c5820641e35713f8e258cc0  Sources/FeeyoV25.m
-38d25fa0fb12b025570bcadc006ea12d17ccf3b933f22e55417425a327e83cb1  Sources/fnd.h
+c31c2aec4b6f1fe3336b6f2c2e2627c1c5198f8cb1548019b3d3774a8a9b30af  Sources/FeeyoV25.m
+c3750045e67aaa735fa2f99acda6d74d6885410e8278a12fa9f3b7b6ed9be925  Sources/fnd.h
 449bc62b8f73cac3fb6b1eb328291d4ac108768dfc501c535cbb3681a619f866  Sources/probe.m
 + echo '--- syntax check ---'
 --- syntax check ---
 + clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m
-In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
-      |           ^
-Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
-  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
-      |                                           ^~~~~~~~~~~~~~
-Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
-  499 |             step();
-      |             ^~~~
-Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
-  467 |     step = ^{
-      |     ^~~~
-2 warnings and 1 error generated.
-+ true
 + echo '--- full build ---'
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
-      |           ^
-Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
-  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
-      |                                           ^~~~~~~~~~~~~~
-Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
-  499 |             step();
-      |             ^~~~
-Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
-  467 |     step = ^{
-      |     ^~~~
-2 warnings and 1 error generated.
-FAIL: lld + dynamic_lookup + adhoc
---- try: lld + dynamic_lookup
-In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
-      |           ^
-Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
-  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
-      |                                           ^~~~~~~~~~~~~~
-Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
-  499 |             step();
-      |             ^~~~
-Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
-  467 |     step = ^{
-      |     ^~~~
-2 warnings and 1 error generated.
-FAIL: lld + dynamic_lookup
---- try: default ld + dynamic_lookup
-In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
-      |           ^
-Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
-  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
-      |                                           ^~~~~~~~~~~~~~
-Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
-  499 |             step();
-      |             ^~~~
-Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
-  467 |     step = ^{
-      |     ^~~~
-2 warnings and 1 error generated.
-FAIL: default ld + dynamic_lookup
---- try: default ld + platform_version
-In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
-      |           ^
-Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
-  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
-      |                                           ^~~~~~~~~~~~~~
-Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
-  499 |             step();
-      |             ^~~~
-Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
-  467 |     step = ^{
-      |     ^~~~
-2 warnings and 1 error generated.
-FAIL: default ld + platform_version
---- try: plain dynamiclib
-In file included from Sources/FeeyoV25.m:9:
-Sources/fnd.h:59:11: warning: incompatible redeclaration of library function 'objc_msgSendSuper' [-Wincompatible-library-redeclaration]
-   59 | extern id objc_msgSendSuper(void *superv, SEL op, ...);
-      |           ^
-Sources/fnd.h:59:11: note: 'objc_msgSendSuper' is a builtin with type 'id (struct objc_super *, SEL, ...)'
-Sources/FeeyoV25.m:320:43: error: no known class method for selector 'arrayWithArray:'
-  320 |     NSMutableArray *all = [NSMutableArray arrayWithArray:(orig ?: @[])];
-      |                                           ^~~~~~~~~~~~~~
-Sources/FeeyoV25.m:499:13: warning: capturing 'step' strongly in this block is likely to lead to a retain cycle [-Warc-retain-cycles]
-  499 |             step();
-      |             ^~~~
-Sources/FeeyoV25.m:467:5: note: block will be retained by the captured object
-  467 |     step = ^{
-      |     ^~~~
-2 warnings and 1 error generated.
-FAIL: plain dynamiclib
-ALL BUILD STRATEGIES FAILED
-+ true
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoV25.dylib (110784 bytes)
 + ls -l build
-total 0
-+ file 'build/*.dylib'
-build/*.dylib: cannot open `build/*.dylib' (No such file or directory)
-+ cp -v 'build/*.dylib' dist/
-+ true
+total 64
+-rwxr-xr-x 1 runner runner 110784 Nov 29 13:18 FeeyoV25.dylib
++ file build/FeeyoV25.dylib
+build/FeeyoV25.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
++ cp -v build/FeeyoV25.dylib dist/
+'build/FeeyoV25.dylib' -> 'dist/FeeyoV25.dylib'
