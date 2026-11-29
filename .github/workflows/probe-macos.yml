@@ -1,0 +1,11 @@
+name: probe-macos
+on: push
+jobs:
+  m:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: hello
+        run: |
+          uname -a
+          echo ok-macos

@@ -1,0 +1,11 @@
+name: probe-ubuntu
+on: push
+jobs:
+  u:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: hello
+        run: |
+          uname -a
+          echo ok-ubuntu
