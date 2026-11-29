@@ -1,24 +1,24 @@
 + rm -f dist/FeeyoV25.dylib
 + read -r u p
-+ '[' -z https://n.uguu.se/ZEiZAFySZGCT.h ']'
-++ dirname Sources/md5.h
-+ mkdir -p Sources
-+ curl -sSL https://n.uguu.se/ZEiZAFySZGCT.h -o Sources/md5.h
-+ read -r u p
-+ '[' -z https://n.uguu.se/liZrkYQffwZN.c ']'
-++ dirname Sources/md5.c
-+ mkdir -p Sources
-+ curl -sSL https://n.uguu.se/liZrkYQffwZN.c -o Sources/md5.c
-+ read -r u p
-+ '[' -z https://h.uguu.se/NQbePDGjCmUu.m ']'
-++ dirname Sources/FeeyoV25.m
-+ mkdir -p Sources
-+ curl -sSL https://h.uguu.se/NQbePDGjCmUu.m -o Sources/FeeyoV25.m
-+ read -r u p
-+ '[' -z https://d.uguu.se/FGaRnUXbxtCJ.h ']'
++ '[' -z https://d.uguu.se/JrNPMhytZSCo.h ']'
 ++ dirname Sources/fnd.h
 + mkdir -p Sources
-+ curl -sSL https://d.uguu.se/FGaRnUXbxtCJ.h -o Sources/fnd.h
++ curl -sSL https://d.uguu.se/JrNPMhytZSCo.h -o Sources/fnd.h
++ read -r u p
++ '[' -z https://h.uguu.se/YiVAFgeeXpuA.h ']'
+++ dirname Sources/md5.h
++ mkdir -p Sources
++ curl -sSL https://h.uguu.se/YiVAFgeeXpuA.h -o Sources/md5.h
++ read -r u p
++ '[' -z https://h.uguu.se/zFFYhxCPZiNP.c ']'
+++ dirname Sources/md5.c
++ mkdir -p Sources
++ curl -sSL https://h.uguu.se/zFFYhxCPZiNP.c -o Sources/md5.c
++ read -r u p
++ '[' -z https://d.uguu.se/HLWWCXBjAaRC.m ']'
+++ dirname Sources/FeeyoV25.m
++ mkdir -p Sources
++ curl -sSL https://d.uguu.se/HLWWCXBjAaRC.m -o Sources/FeeyoV25.m
 + read -r u p
 + clang --version
 Ubuntu clang version 21.1.8 (6ubuntu1)
@@ -26,7 +26,7 @@ Target: x86_64-pc-linux-gnu
 Thread model: posix
 InstalledDir: /usr/lib/llvm-21/bin
 + sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/md5.c Sources/md5.h Sources/probe.m
-a9aeffc8e5b576989fcc9c402fa5b0508f19b39b2c00830db399d9cb6c95d296  Sources/FeeyoV25.m
+0fb833e528a568b28f09b141464212da163988c928ecdfefab17c73fb793b713  Sources/FeeyoV25.m
 a3963c374d4e7df6ec2fe1466fc9cff894bd030c3f7d82fa475da0352277011d  Sources/fnd.h
 25d28353222c359194348a3a67b243d583d55b77982bc01bb461535b858a6489  Sources/md5.c
 7fb0dc82c58f0248487eed40d62941b7c1e261965101e256eef217464bd369e1  Sources/md5.h
@@ -46,11 +46,11 @@ d41d8cd98f00b204e9800998ecf8427e
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV25.dylib (110832 bytes)
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoV26.dylib (111328 bytes)
 + ls -l build
-total 64
--rwxr-xr-x 1 runner runner 110832 Nov 29 13:24 FeeyoV25.dylib
-+ file build/FeeyoV25.dylib
-build/FeeyoV25.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
-+ cp -v build/FeeyoV25.dylib dist/
-'build/FeeyoV25.dylib' -> 'dist/FeeyoV25.dylib'
+total 68
+-rwxr-xr-x 1 runner runner 111328 Nov 29 13:41 FeeyoV26.dylib
++ file build/FeeyoV26.dylib
+build/FeeyoV26.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
++ cp -v build/FeeyoV26.dylib dist/
+'build/FeeyoV26.dylib' -> 'dist/FeeyoV26.dylib'
