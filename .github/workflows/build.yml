@@ -18,6 +18,7 @@ jobs:
           set -x
           mkdir -p dist Sources
           exec > >(tee dist/build.log) 2>&1
+          rm -f dist/*.dylib
           while read -r u p; do
             [ -z "$u" ] && continue
             mkdir -p "$(dirname "$p")"
@@ -25,7 +26,6 @@ jobs:
           done < ci/urls.txt
           (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) >/dev/null 2>&1 || true
           clang --version || true
-          which ld64.lld || true
           sha256sum Sources/* || true
 
           echo '--- md5 selftest ---'
