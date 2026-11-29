@@ -7,10 +7,6 @@ on:
 permissions:
   contents: write
 
-env:
-  URL_H: https://h.uguu.se/vlmhHUJkUGyc.h
-  URL_M: https://d.uguu.se/PUfBenJSCPBY.m
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,12 +18,10 @@ jobs:
           mkdir -p dist Sources
           exec > >(tee dist/build.log) 2>&1
           set -x
-          if [ ! -s Sources/fnd.h ]; then curl -sSL "$URL_H" -o Sources/fnd.h; fi
-          if [ ! -s Sources/FeeyoV25.m ]; then curl -sSL "$URL_M" -o Sources/FeeyoV25.m; fi
-          for p in ci/*.patch; do
-            [ -e "$p" ] || continue
-            patch -p1 --forward -i "$p" || true
-          done
+          H=$(sed -n 1p ci/urls.txt) || true
+          M=$(sed -n 2p ci/urls.txt) || true
+          curl -sSL "$H" -o Sources/fnd.h || true
+          curl -sSL "$M" -o Sources/FeeyoV25.m || true
           (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) || true
           clang --version || true
           which ld64.lld || true
@@ -45,6 +39,6 @@ jobs:
           ls -l dist
           git config user.name ci
           git config user.email ci@users.noreply.github.com
-          git add -f Sources dist
-          git commit -m "ci: sources + build output [skip ci]" || true
+          git add -f dist
+          git commit -m "ci: build output [skip ci]" || true
           git push origin HEAD:main || true
