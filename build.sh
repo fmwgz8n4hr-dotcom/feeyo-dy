@@ -5,13 +5,13 @@ set -uo pipefail
 mkdir -p build
 
 SRCS="${SRCS:-Sources/FeeyoV25.m Sources/md5.c}"
-OUT="${OUT:-build/FeeyoV25.dylib}"
+OUT="${OUT:-build/FeeyoV26.dylib}"
 COMMON="-target arm64-apple-ios14.0 -O2 -fobjc-arc -fblocks -Wno-objc-root-class -I Sources"
 
 try() {
   local desc="$1"; shift
   echo "--- try: $desc"
-  clang $COMMON "$@" -dynamiclib -o "$OUT" $SRCS 2>&1 | tail -30
+  clang $COMMON "$@" -dynamiclib -o "$OUT" $SRCS 2>&1 | tail -40
   if [ -f "$OUT" ] && [ -s "$OUT" ]; then
     echo "OK: $desc -> $OUT ($(wc -c <"$OUT") bytes)"
     return 0
