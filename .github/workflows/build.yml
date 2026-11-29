@@ -1,10 +1,40 @@
 name: build
 on:
-  workflow_dispatch:
   push:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
-  probe:
-    runs-on: macos-14
+  build:
+    runs-on: ubuntu-latest
     steps:
-      - run: echo "clang: $(clang --version | head -1)"; xcrun --sdk iphoneos --show-sdk-path
+      - uses: actions/checkout@v4
+
+      - name: toolchain
+        run: |
+          set -x
+          clang --version
+          which ld64.lld ld.lld lld || true
+          (command -v ld64.lld || sudo apt-get update -qq && sudo apt-get install -y lld) || true
+          ls -l /usr/bin | grep -iE 'ld64|lld' || true
+
+      - name: build
+        run: |
+          set -eux
+          SRC=Sources/probe.m OUT=build/probe.dylib bash build.sh
+          file build/probe.dylib || true
+
+      - name: publish artifact into repo
+        run: |
+          set -eux
+          mkdir -p dist
+          cp -v build/*.dylib dist/ 2>/dev/null || true
+          ls -l dist
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -f dist
+          git commit -m "ci: build output [skip ci]" || true
+          git push origin HEAD:main || true
