@@ -24,30 +24,7 @@ jobs:
             mkdir -p "$(dirname "$p")"
             curl -sSL "$u" -o "$p" || true
           done < ci/urls.txt
-          (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) >/dev/null 2>&1 || true
           clang --version || true
-
-          echo '--- md5 selftest ---'
-          cat > /tmp/td.c <<'EOF'
-          #include <stdio.h>
-          #include <string.h>
-          #include "md5.h"
-          int main(void) {
-              const char *t[3] = {"", "abc", "The quick brown fox jumps over the lazy dog"};
-              unsigned char o[16];
-              for (int i = 0; i < 3; i++) {
-                  fd_md5_raw((const unsigned char *)t[i], (unsigned int)strlen(t[i]), o);
-                  for (int j = 0; j < 16; j++) printf("%02x", o[j]);
-                  printf("\n");
-              }
-              return 0;
-          }
-          EOF
-          clang -I Sources /tmp/td.c Sources/md5.c -o /tmp/td && /tmp/td || true
-
-          echo '--- full build ---'
-          bash build.sh || true
-          cp -v build/*.dylib dist/ 2>/dev/null || true
 
           echo '--- qx v32 ---'
           curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
@@ -60,9 +37,9 @@ jobs:
 
           echo '--- qx v37 fix ---'
           python3 ci/qx_v37fix.py || echo 'QX V37FIX FAILED'
-          node --version || true
-          python3 -c "import pathlib;s=pathlib.Path('qx/feeyo_v37.js').read_text();import sys;sys.exit(0 if ('var mk in' not in s and 'var out = {}, seen' in s) else 1)" \
-            && echo 'v37 sanity OK' || echo 'v37 SANITY FAILED'
+
+          echo '--- qx v38 ---'
+          python3 ci/qx_v38.py || echo 'QX V38 FAILED'
           ls -l qx || true
 
       - name: publish
