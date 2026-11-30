@@ -421,8 +421,8 @@ extern const char *_dyld_get_image_name(uint32_t i);
 
 /* ---- C 库（libSystem，运行时解析） ---- */
 /* ---- Blocks runtime（libSystem） ---- */
-extern void *_Block_copy(const void *aBlock);
-extern void _Block_release(const void *aBlock);
+extern void *_Block_copy(id aBlock);
+extern void _Block_release(void *aBlock);
 
 extern void *dlopen(const char *path, int mode);
 extern void *dlsym(void *handle, const char *symbol);

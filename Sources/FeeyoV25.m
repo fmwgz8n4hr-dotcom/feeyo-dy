@@ -728,16 +728,20 @@ struct fd_segment_command_64 {
 
 #define FD_MAX_RANGES 640
 
-static uintptr_t g_lo[FD_MAX_RANGES];
-static uintptr_t g_hi[FD_MAX_RANGES];
-static int g_nrange = 0;
+/* 双缓冲：刷新往另一张表写，写完再翻指针，读者永远读到完整的一张 */
+static uintptr_t g_lo[2][FD_MAX_RANGES];
+static uintptr_t g_hi[2][FD_MAX_RANGES];
+static int g_nrange[2];
+static volatile int g_cur = 0;
+static volatile int g_refreshing = 0;
 static uint32_t g_seen_images = 0;
 
 static void fd_refresh_code_ranges(void)
 {
+    int dst = 1 - g_cur;
+    int n = 0;
     uint32_t cnt = _dyld_image_count();
     if (cnt > FD_MAX_RANGES) cnt = FD_MAX_RANGES;
-    g_nrange = 0;
     for (uint32_t i = 0; i < cnt; i++) {
         const struct fd_mach_header_64 *mh = (const struct fd_mach_header_64 *)_dyld_get_image_header(i);
         if (!mh || mh->magic != 0xfeedfacf) continue;
@@ -751,37 +755,51 @@ static void fd_refresh_code_ranges(void)
                 && sc->segname[0] == '_' && sc->segname[1] == '_'
                 && sc->segname[2] == 'T' && sc->segname[3] == 'E'
                 && sc->segname[4] == 'X' && sc->segname[5] == 'T') {
-                if (g_nrange < FD_MAX_RANGES) {
+                if (n < FD_MAX_RANGES) {
                     uintptr_t lo = (uintptr_t)(sc->vmaddr + (uint64_t)slide);
-                    g_lo[g_nrange] = lo;
-                    g_hi[g_nrange] = lo + (uintptr_t)sc->vmsize;
-                    g_nrange++;
+                    g_lo[dst][n] = lo;
+                    g_hi[dst][n] = lo + (uintptr_t)sc->vmsize;
+                    n++;
                 }
                 break;
             }
             off += sc->cmdsize;
         }
     }
+    g_nrange[dst] = n;
+    g_cur = dst;
     g_seen_images = _dyld_image_count();
 }
 
 static BOOL fd_ptr_in_code(uintptr_t p)
 {
-    for (int i = 0; i < g_nrange; i++) {
-        if (p >= g_lo[i] && p < g_hi[i]) return YES;
+    int c = g_cur;
+    int n = g_nrange[c];
+    for (int i = 0; i < n; i++) {
+        if (p >= g_lo[c][i] && p < g_hi[c][i]) return YES;
     }
     return NO;
+}
+
+/* 镜像数变了才刷新；同一时刻只允许一个线程刷，其它线程先用旧表 */
+static void fd_maybe_refresh(void)
+{
+    if (_dyld_image_count() == g_seen_images) return;
+    if (g_refreshing) return;
+    g_refreshing = 1;
+    fd_refresh_code_ranges();
+    g_refreshing = 0;
 }
 
 /* 合法 block 的 invoke 一定落在某个已加载镜像的 __TEXT 里 */
 static BOOL fd_block_ok(id blk, const char *who)
 {
     if (!blk) return NO;
-    if (_dyld_image_count() != g_seen_images) fd_refresh_code_ranges();
+    fd_maybe_refresh();
     uintptr_t b = (uintptr_t)blk;
     uintptr_t invoke = *(uintptr_t *)(b + 16);   /* block 布局: isa, flags, reserved, invoke */
     if (fd_ptr_in_code(invoke)) return YES;
-    fd_refresh_code_ranges();
+    if (!g_refreshing) fd_refresh_code_ranges();
     invoke = *(uintptr_t *)(b + 16);
     if (fd_ptr_in_code(invoke)) return YES;
     fd_log([NSString stringWithFormat:@"拦下野指针 block（%s）：invoke=%p 不在任何镜像内，已丢弃",
@@ -795,14 +813,14 @@ static void fd_call_and_release(void *ctxt)
     if (!ctxt) return;
     uintptr_t invoke = *(uintptr_t *)((uintptr_t)ctxt + 16);
     if (invoke) ((void (*)(void *))invoke)(ctxt);
-    _Block_release(ctxt);
+    _Block_release((void *)ctxt);
 }
 
 /* 只拦 block 版；转调未拦截的 _f 版（不需要「原函数地址」，也就不会递归） */
 static void fd_h_dispatch_async(void *q, id blk)
 {
     if (!fd_block_ok(blk, "dispatch_async")) return;
-    void *copy = _Block_copy((const void *)blk);
+    void *copy = _Block_copy(blk);
     if (!copy) return;
     dispatch_async_f(q, copy, fd_call_and_release);
 }
@@ -810,7 +828,7 @@ static void fd_h_dispatch_async(void *q, id blk)
 static void fd_h_dispatch_after(dispatch_time_t when, void *q, id blk)
 {
     if (!fd_block_ok(blk, "dispatch_after")) return;
-    void *copy = _Block_copy((const void *)blk);
+    void *copy = _Block_copy(blk);
     if (!copy) return;
     dispatch_after_f(when, q, copy, fd_call_and_release);
 }
@@ -818,7 +836,7 @@ static void fd_h_dispatch_after(dispatch_time_t when, void *q, id blk)
 static void fd_h_group_async(void *g, void *q, id blk)
 {
     if (!fd_block_ok(blk, "dispatch_group_async")) return;
-    void *copy = _Block_copy((const void *)blk);
+    void *copy = _Block_copy(blk);
     if (!copy) return;
     dispatch_group_async_f(g, q, copy, fd_call_and_release);
 }
@@ -826,7 +844,7 @@ static void fd_h_group_async(void *g, void *q, id blk)
 static void fd_h_barrier_async(void *q, id blk)
 {
     if (!fd_block_ok(blk, "dispatch_barrier_async")) return;
-    void *copy = _Block_copy((const void *)blk);
+    void *copy = _Block_copy(blk);
     if (!copy) return;
     dispatch_barrier_async_f(q, copy, fd_call_and_release);
 }
