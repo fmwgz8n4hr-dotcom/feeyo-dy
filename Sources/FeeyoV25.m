@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v30] %@", s ?: @"(nil)");
+    NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -801,66 +801,199 @@ static BOOL fd_code_ptr_ok(uintptr_t p)
     return fd_ptr_in_code(p);
 }
 
-#ifndef FD_INTERPOSE
-#define FD_INTERPOSE(repl, orig) \
-    __attribute__((used)) static struct { const void *r; const void *o; } \
-    fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
-#endif
-
-/* v30：_dispatch_client_callout 是私有符号（v29 启动即报 symbol not found in flat namespace），
- * 改回「拦函数指针族 _f、转调未被拦截的 block 版」。
- * v28 已经证明 block 族能正常 interpose 且转发链路可用（崩溃日志里有 fd_call_and_release 帧），
- * 而 v28 拦了 block 族却没挡住毒指针 → 毒指针走的是 _f 这条路。
+/* ---------- v31：不用 interpose，直接改各镜像 __got__ 里的函数指针 ----------
+ * 为什么前几版拦不住：dyld 的 __interpose 只对「我们之后注册的绑定」生效。
+ * 我们的 dylib 是主二进制最后一个依赖，App 自带的一堆 framework（AFNetworking、
+ * VariFlightRadarSDK、FYBaseModule…）都在我们之前完成绑定，它们的 dispatch_async
+ * 早就指向真函数了 —— 所以 v28/v30 的钩子看不见它们的调用。
+ *
+ * 现在改成 fishhook 式：把自己的 dylib 当补丁工具，扫描每个已加载镜像的
+ * __got / __la_symbol_ptr，把指向真 dispatch_* 的槽改成我们的钩子；
+ * 并注册 _dyld_register_func_for_add_image，后加载的镜像同样处理。
+ * 钩子直接调用 dlsym 拿到的真函数（此时没有 interpose，不会绕回自己）。
  */
-static void fd_h_dispatch_async_f(void *q, void *ctx, void *work)
+
+struct fd_section_64 {
+    char sectname[16];
+    char segname[16];
+    uint64_t addr, size;
+    uint32_t offset, align, reloff, nreloc, flags, r1, r2, r3;
+};
+
+typedef void (*fd_t_async)(void *, id);
+typedef void (*fd_t_async_f)(void *, void *, void *);
+typedef void (*fd_t_after)(uint64_t, void *, id);
+typedef void (*fd_t_after_f)(uint64_t, void *, void *, void *);
+typedef void (*fd_t_group)(void *, void *, id);
+typedef void (*fd_t_group_f)(void *, void *, void *, void *);
+
+static fd_t_async g_real_async = NULL;
+static fd_t_async_f g_real_async_f = NULL;
+static fd_t_after g_real_after = NULL;
+static fd_t_after_f g_real_after_f = NULL;
+static fd_t_group g_real_group = NULL;
+static fd_t_group_f g_real_group_f = NULL;
+static fd_t_async g_real_barrier = NULL;
+static fd_t_async_f g_real_barrier_f = NULL;
+
+static void *g_patch_targets[8];
+static void *g_patch_repls[8];
+static int g_patch_n = 0;
+static int g_patch_hits = 0;
+
+/* ---- 钩子（先校验，再调真函数） ---- */
+
+static BOOL fd_block_valid(id blk, const char *who)
 {
-    if (!fd_code_ptr_ok((uintptr_t)work)) {
-        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_async_f）：work=%p，已丢弃", work]);
-        return;
-    }
-    void *w = work;
-    void *c = ctx;
-    dispatch_async(q, ^{ ((void (*)(void *))w)(c); });
+    if (!blk) return NO;
+    uintptr_t invoke = *(uintptr_t *)((uintptr_t)blk + 16);
+    if (fd_code_ptr_ok(invoke)) return YES;
+    fd_log([NSString stringWithFormat:@"拦下野指针 block（%s）：invoke=%p，已丢弃", who, (void *)invoke]);
+    return NO;
 }
 
-static void fd_h_dispatch_after_f(dispatch_time_t when, void *q, void *ctx, void *work)
+static BOOL fd_work_valid(void *work, const char *who)
 {
-    if (!fd_code_ptr_ok((uintptr_t)work)) {
-        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_after_f）：work=%p，已丢弃", work]);
-        return;
-    }
-    void *w = work;
-    void *c = ctx;
-    dispatch_after(when, q, ^{ ((void (*)(void *))w)(c); });
+    if (!work) return NO;
+    if (fd_code_ptr_ok((uintptr_t)work)) return YES;
+    fd_log([NSString stringWithFormat:@"拦下野指针函数（%s）：work=%p，已丢弃", who, work]);
+    return NO;
 }
 
-static void fd_h_group_async_f(void *g, void *q, void *ctx, void *work)
+static void fd_h_async(void *q, id blk)
 {
-    if (!fd_code_ptr_ok((uintptr_t)work)) {
-        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_group_async_f）：work=%p，已丢弃", work]);
-        return;
-    }
-    void *w = work;
-    void *c = ctx;
-    dispatch_group_async(g, q, ^{ ((void (*)(void *))w)(c); });
+    if (!fd_block_valid(blk, "dispatch_async")) return;
+    if (g_real_async) g_real_async(q, blk);
 }
 
-static void fd_h_barrier_async_f(void *q, void *ctx, void *work)
+static void fd_h_async_f(void *q, void *ctx, void *work)
 {
-    if (!fd_code_ptr_ok((uintptr_t)work)) {
-        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_barrier_async_f）：work=%p，已丢弃", work]);
-        return;
-    }
-    void *w = work;
-    void *c = ctx;
-    dispatch_barrier_async(q, ^{ ((void (*)(void *))w)(c); });
+    if (!fd_work_valid(work, "dispatch_async_f")) return;
+    if (g_real_async_f) g_real_async_f(q, ctx, work);
 }
 
-FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
-FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
-FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
-FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+static void fd_h_after(uint64_t when, void *q, id blk)
+{
+    if (!fd_block_valid(blk, "dispatch_after")) return;
+    if (g_real_after) g_real_after(when, q, blk);
+}
 
+static void fd_h_after_f(uint64_t when, void *q, void *ctx, void *work)
+{
+    if (!fd_work_valid(work, "dispatch_after_f")) return;
+    if (g_real_after_f) g_real_after_f(when, q, ctx, work);
+}
+
+static void fd_h_group(void *g, void *q, id blk)
+{
+    if (!fd_block_valid(blk, "dispatch_group_async")) return;
+    if (g_real_group) g_real_group(g, q, blk);
+}
+
+static void fd_h_group_f(void *g, void *q, void *ctx, void *work)
+{
+    if (!fd_work_valid(work, "dispatch_group_async_f")) return;
+    if (g_real_group_f) g_real_group_f(g, q, ctx, work);
+}
+
+static void fd_h_barrier(void *q, id blk)
+{
+    if (!fd_block_valid(blk, "dispatch_barrier_async")) return;
+    if (g_real_barrier) g_real_barrier(q, blk);
+}
+
+static void fd_h_barrier_f(void *q, void *ctx, void *work)
+{
+    if (!fd_work_valid(work, "dispatch_barrier_async_f")) return;
+    if (g_real_barrier_f) g_real_barrier_f(q, ctx, work);
+}
+
+/* ---- 改 GOT ---- */
+
+static void fd_patch_image(const struct fd_mach_header_64 *mh, intptr_t slide)
+{
+    if (!mh || mh->magic != 0xfeedfacf) return;
+    if (g_patch_n == 0) return;
+    const unsigned char *base = (const unsigned char *)mh;
+    uint32_t off = sizeof(struct fd_mach_header_64);
+    for (uint32_t k = 0; k < mh->ncmds; k++) {
+        const struct fd_segment_command_64 *sg = (const struct fd_segment_command_64 *)(base + off);
+        if (sg->cmdsize < sizeof(struct fd_segment_command_64)) break;
+        if (sg->cmd == 0x19) {
+            uint32_t nsects = sg->nsects;
+            const struct fd_section_64 *sc = (const struct fd_section_64 *)((const unsigned char *)sg + sizeof(struct fd_segment_command_64));
+            for (uint32_t i = 0; i < nsects; i++) {
+                BOOL got_like = NO;
+                if (sc[i].sectname[0] == '_' && sc[i].sectname[1] == '_') {
+                    const char *n = sc[i].sectname;
+                    if (n[2] == 'g' && n[3] == 'o' && n[4] == 't') got_like = YES;                       /* __got */
+                    if (n[2] == 'l' && n[3] == 'a' && n[4] == '_') got_like = YES;                       /* __la_symbol_ptr */
+                }
+                if (!got_like || sc[i].size < 8) continue;
+                uintptr_t lo = (uintptr_t)(sc[i].addr + (uint64_t)slide);
+                uintptr_t hi = lo + (uintptr_t)sc[i].size;
+                long ps = getpagesize();
+                if (ps <= 0) ps = 16384;
+                uintptr_t pg = lo & ~(uintptr_t)(ps - 1);
+                uintptr_t pge = (hi + (uintptr_t)ps - 1) & ~(uintptr_t)(ps - 1);
+                if (mprotect((void *)pg, (size_t)(pge - pg), 0x1 | 0x2) != 0) continue;   /* PROT_READ|PROT_WRITE */
+                for (uintptr_t slot = lo; slot + 8 <= hi; slot += 8) {
+                    uintptr_t v = *(volatile uintptr_t *)slot;
+                    for (int t = 0; t < g_patch_n; t++) {
+                        if (v == (uintptr_t)g_patch_targets[t]) {
+                            *(volatile uintptr_t *)slot = (uintptr_t)g_patch_repls[t];
+                            g_patch_hits++;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        off += sg->cmdsize;
+    }
+}
+
+static void fd_image_added(const void *mh, intptr_t slide)
+{
+    fd_patch_image((const struct fd_mach_header_64 *)mh, slide);
+}
+
+static void fd_resolve_reals(void)
+{
+    g_real_async     = (fd_t_async)dlsym(RTLD_DEFAULT, "dispatch_async");
+    g_real_async_f   = (fd_t_async_f)dlsym(RTLD_DEFAULT, "dispatch_async_f");
+    g_real_after     = (fd_t_after)dlsym(RTLD_DEFAULT, "dispatch_after");
+    g_real_after_f   = (fd_t_after_f)dlsym(RTLD_DEFAULT, "dispatch_after_f");
+    g_real_group     = (fd_t_group)dlsym(RTLD_DEFAULT, "dispatch_group_async");
+    g_real_group_f   = (fd_t_group_f)dlsym(RTLD_DEFAULT, "dispatch_group_async_f");
+    g_real_barrier   = (fd_t_async)dlsym(RTLD_DEFAULT, "dispatch_barrier_async");
+    g_real_barrier_f = (fd_t_async_f)dlsym(RTLD_DEFAULT, "dispatch_barrier_async_f");
+
+    g_patch_n = 0;
+    if (g_real_async)     { g_patch_targets[g_patch_n] = (void *)g_real_async;     g_patch_repls[g_patch_n++] = (void *)fd_h_async; }
+    if (g_real_async_f)   { g_patch_targets[g_patch_n] = (void *)g_real_async_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_async_f; }
+    if (g_real_after)     { g_patch_targets[g_patch_n] = (void *)g_real_after;     g_patch_repls[g_patch_n++] = (void *)fd_h_after; }
+    if (g_real_after_f)   { g_patch_targets[g_patch_n] = (void *)g_real_after_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_after_f; }
+    if (g_real_group)     { g_patch_targets[g_patch_n] = (void *)g_real_group;     g_patch_repls[g_patch_n++] = (void *)fd_h_group; }
+    if (g_real_group_f)   { g_patch_targets[g_patch_n] = (void *)g_real_group_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_group_f; }
+    if (g_real_barrier)   { g_patch_targets[g_patch_n] = (void *)g_real_barrier;   g_patch_repls[g_patch_n++] = (void *)fd_h_barrier; }
+    if (g_real_barrier_f) { g_patch_targets[g_patch_n] = (void *)g_real_barrier_f; g_patch_repls[g_patch_n++] = (void *)fd_h_barrier_f; }
+}
+
+static void fd_install_got_hooks(void)
+{
+    fd_resolve_reals();
+    if (g_patch_n == 0) { fd_log(@"真函数解析全失败，跳过 GOT 打补丁"); return; }
+    uint32_t cnt = _dyld_image_count();
+    for (uint32_t i = 0; i < cnt; i++) {
+        const struct fd_mach_header_64 *mh = (const struct fd_mach_header_64 *)_dyld_get_image_header(i);
+        fd_patch_image(mh, _dyld_get_image_vmaddr_slide(i));
+    }
+    _dyld_register_func_for_add_image(fd_image_added);
+    fd_log([NSString stringWithFormat:@"GOT 打点完成：%d 个符号，改写 %d 处", g_patch_n, g_patch_hits]);
+}
+
+/* ---------- 入口 ---------- */
 /* ---------- 入口 ---------- */
 
 
@@ -870,5 +1003,6 @@ __attribute__((constructor)) static void feeyo_init(void)
         fd_log(@"dylib loaded");
         [NSURLProtocol registerClass:[FeeyoURLProtocol class]];
         fd_swizzle_session();
+        fd_install_got_hooks();
     }
 }
