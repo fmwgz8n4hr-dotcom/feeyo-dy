@@ -1,0 +1,12 @@
+#!name=飞常准 v41
+#!desc=v41：在页面底部直接显示「已补 N 条 · 池子 M 条 · 时间段」；抓取与合并同 v40
+
+[mitm]
+hostname = app.variflight.com, *.variflight.com
+
+[rewrite_local]
+^https?://app.variflight.com/airport/screenList url script-response-body https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/feeyo-dy@main/qx/feeyo_v41.js
+^https?://app.variflight.com/airport/quantizeScreenList url script-response-body https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/feeyo-dy@main/qx/feeyo_v41.js
+^https?://app.variflight.com/v4/airport/overviewv6 url script-response-body https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/feeyo-dy@main/qx/feeyo_v41.js
+^https?://app.variflight.com/airport/(in|out)queuev5 url script-response-body https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/feeyo-dy@main/qx/feeyo_v41.js
+^https?://[^/]*variflight\.com/ url script-response-body https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/feeyo-dy@main/qx/feeyo_v41.js
