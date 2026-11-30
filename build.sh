@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # 交叉编译 arm64 iOS dylib：clang + ld64.lld，无 SDK（符号全走 dynamic_lookup）
-# 用法：bash build.sh
 set -uo pipefail
 mkdir -p build
 
 SRCS="${SRCS:-Sources/FeeyoV25.m Sources/md5.c}"
-OUT="${OUT:-build/FeeyoV28.dylib}"
+OUT="${OUT:-build/FeeyoV29.dylib}"
 COMMON="-target arm64-apple-ios14.0 -O2 -fobjc-arc -fblocks -Wno-objc-root-class -I Sources"
 
 try() {
