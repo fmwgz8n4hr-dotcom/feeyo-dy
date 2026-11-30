@@ -272,6 +272,8 @@ __attribute__((objc_root_class))
 - (id)allHTTPHeaderFields;
 - (NSString *)HTTPMethod;
 - (id)valueForHTTPHeaderField:(NSString *)f;
+- (NSData *)HTTPBody;
+- (void)setHTTPBody:(NSData *)b;
 @end
 
 @interface NSMutableURLRequest : NSURLRequest

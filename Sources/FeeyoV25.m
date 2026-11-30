@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v35] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v36] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -461,13 +461,13 @@ static NSString *fd_url_path(NSString *url)
     return [[p objectAtIndex:0] lowercaseString];
 }
 
+/* v36：只抓 GET 的 /airport/screenList。
+ * 之前把 overviewv6/quantize 也接管了，但那两条是 POST —— 我们转发时改成了 GET、且丢了 body，
+ * 于是「点机场就闪退」。抓取只做真正需要的那一条。 */
 static BOOL fd_is_capture_url(NSString *url)
 {
     NSString *p = fd_url_path(url);
-    if ([p containsString:@"/airport/screenlist"]) return YES;
-    if ([p containsString:@"/airport/quantizescreenlist"]) return YES;
-    if ([p containsString:@"/v4/airport/overviewv6"]) return YES;
-    return NO;
+    return [p containsString:@"/airport/screenlist"] ? YES : NO;
 }
 
 static void fd_harvest(id node, int depth, NSMutableArray *out);
@@ -712,7 +712,9 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
     if (!u) return NO;
     if ([NSURLProtocol propertyForKey:kMark inRequest:request]) return NO;
     if ([u containsString:@"/airport/inqueuev5"]) return YES;
-    if (fd_is_capture_url(u)) return YES;
+    NSString *m0 = [request HTTPMethod];
+    BOOL isGet = (!m0 || [m0 isEqualToString:@"GET"] || [m0 isEqualToString:@"get"]);
+    if (isGet && fd_is_capture_url(u)) return YES;
     return NO;
 }
 
@@ -725,7 +727,9 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
 {
     NSURLRequest *orig = [self request];
     NSMutableURLRequest *req = [[NSMutableURLRequest alloc] initWithURL:[orig URL]];
-    [req setHTTPMethod:@"GET"];
+    NSString *om = [orig HTTPMethod];
+    [req setHTTPMethod:(om ? om : @"GET")];
+    if ([orig HTTPBody]) [req setHTTPBody:[orig HTTPBody]];
     id hdrs = [orig allHTTPHeaderFields];
     if ([hdrs isKindOfClass:[NSDictionary class]]) {
         NSArray *ks = [(NSDictionary *)hdrs allKeys];
