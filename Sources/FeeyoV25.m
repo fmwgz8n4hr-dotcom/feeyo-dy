@@ -801,6 +801,12 @@ static BOOL fd_code_ptr_ok(uintptr_t p)
     return fd_ptr_in_code(p);
 }
 
+#ifndef FD_INTERPOSE
+#define FD_INTERPOSE(repl, orig) \
+    __attribute__((used)) static struct { const void *r; const void *o; } \
+    fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
+#endif
+
 /* v30：_dispatch_client_callout 是私有符号（v29 启动即报 symbol not found in flat namespace），
  * 改回「拦函数指针族 _f、转调未被拦截的 block 版」。
  * v28 已经证明 block 族能正常 interpose 且转发链路可用（崩溃日志里有 fd_call_and_release 帧），
