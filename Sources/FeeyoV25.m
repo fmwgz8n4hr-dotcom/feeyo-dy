@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v31] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */

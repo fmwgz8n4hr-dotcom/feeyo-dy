@@ -1,4 +1,4 @@
-+ rm -f dist/FeeyoV30.dylib
++ rm -f 'dist/*.dylib'
 + read -r u p
 + '[' -z https://h.uguu.se/dOBkjypUZpow.h ']'
 ++ dirname Sources/fnd.h
@@ -15,10 +15,10 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/XJNLjCSyesBH.c -o Sources/md5.c
 + read -r u p
-+ '[' -z https://n.uguu.se/oMsxYALvNmoW.m ']'
++ '[' -z https://h.uguu.se/vRfbCixqoACH.m ']'
 ++ dirname Sources/FeeyoV25.m
 + mkdir -p Sources
-+ curl -sSL https://n.uguu.se/oMsxYALvNmoW.m -o Sources/FeeyoV25.m
++ curl -sSL https://h.uguu.se/vRfbCixqoACH.m -o Sources/FeeyoV25.m
 + read -r u p
 + clang --version
 Ubuntu clang version 21.1.8 (6ubuntu1)
@@ -26,7 +26,7 @@ Target: x86_64-pc-linux-gnu
 Thread model: posix
 InstalledDir: /usr/lib/llvm-21/bin
 + sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/md5.c Sources/md5.h Sources/probe.m
-e7c39f2a2c2a7bc98e557251f637faf64d0441f20d1c137318939419d8e2eb38  Sources/FeeyoV25.m
+050058a5aea65465dea6e79d239b4f87d73cf127c616471ee57ba269872cfde1  Sources/FeeyoV25.m
 f5b5171c9a0d3197b5881b8ae3cf72f6ac2a43e57e3203efe6af6a922521e349  Sources/fnd.h
 25d28353222c359194348a3a67b243d583d55b77982bc01bb461535b858a6489  Sources/md5.c
 7fb0dc82c58f0248487eed40d62941b7c1e261965101e256eef217464bd369e1  Sources/md5.h
@@ -42,43 +42,15 @@ d41d8cd98f00b204e9800998ecf8427e
 + echo '--- syntax check ---'
 --- syntax check ---
 + clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-+ true
 + echo '--- full build ---'
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: lld + dynamic_lookup + adhoc
---- try: lld + dynamic_lookup
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: lld + dynamic_lookup
---- try: system ld + dynamic_lookup
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: system ld + dynamic_lookup
---- try: plain dynamiclib
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v31] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: plain dynamiclib
-ALL BUILD STRATEGIES FAILED
-+ true
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoV31.dylib (112736 bytes)
 + ls -l build
-total 0
-+ file 'build/*.dylib'
-build/*.dylib: cannot open `build/*.dylib' (No such file or directory)
-+ cp -v 'build/*.dylib' dist/
-+ true
+total 72
+-rwxr-xr-x 1 runner runner 112736 Nov 30 01:11 FeeyoV31.dylib
++ file build/FeeyoV31.dylib
+build/FeeyoV31.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
++ cp -v build/FeeyoV31.dylib dist/
+'build/FeeyoV31.dylib' -> 'dist/FeeyoV31.dylib'
