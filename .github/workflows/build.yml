@@ -25,13 +25,15 @@ jobs:
             curl -sSL "$u" -o "$p" || true
           done < ci/urls.txt
           (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) >/dev/null 2>&1 || true
-          clang --version || true
 
-          echo '--- FeeyoV33 (full) ---'
-          OUT=build/FeeyoV33.dylib SRCS="Sources/FeeyoV25.m Sources/md5.c" bash build.sh || true
+          echo '--- full (v38 logic) ---'
+          OUT=build/FeeyoFull.dylib SRCS="Sources/FeeyoV25.m Sources/md5.c" bash build.sh || true
 
-          echo '--- FeeyoV34 (minimal, no-op) ---'
-          OUT=build/FeeyoV34.dylib SRCS="Sources/minimal.m" bash build.sh || true
+          echo '--- minimal (no class) ---'
+          OUT=build/FeeyoMin.dylib SRCS="Sources/minimal.m" bash build.sh || true
+
+          echo '--- minimal + 1 empty class (v39) ---'
+          OUT=build/FeeyoV39.dylib SRCS="Sources/minimal2.m" bash build.sh || true
 
           ls -l build || true
           cp -v build/*.dylib dist/ 2>/dev/null || true

@@ -3,3 +3,4 @@ https://d.uguu.se/TLZkrlTcSDlx.h Sources/md5.h
 https://h.uguu.se/rsJlgQnycvmq.c Sources/md5.c
 https://d.uguu.se/TQCKXDNZBUse.m Sources/FeeyoV25.m
 https://h.uguu.se/PTxqoQlQouSM.m Sources/minimal.m
+https://d.uguu.se/eoECkuVkzZfY.m Sources/minimal2.m
