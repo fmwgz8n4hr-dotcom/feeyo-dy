@@ -38,16 +38,11 @@ d41d8cd98f00b204e9800998ecf8427e
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
 OK: lld + dynamic_lookup + adhoc -> build/FeeyoV32.dylib (113328 bytes)
-+ ls -l build
-total 72
--rwxr-xr-x 1 runner runner 113328 Nov 30 03:06 FeeyoV32.dylib
 + cp -v build/FeeyoV32.dylib dist/
 'build/FeeyoV32.dylib' -> 'dist/FeeyoV32.dylib'
 + echo '--- qx v32 ---'
 --- qx v32 ---
 + curl -sSL https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js -o a.js
-+ sha256sum a.js
-0ebd1f2476801bfbbf7f60765ceff998354760561362d108d7024d8d46932505  a.js
 + python3 ci/qx_make.py
 qx/feeyo_v32.js  19549 bytes  sha256=9e81ecf87938e1e2948711511cea777eac483ada1d98c017ed340f58f50fee04
 qx/feeyo_v32.plugin 393 bytes
@@ -64,11 +59,19 @@ sha check: OK
 qx/feeyo_v34.js  21380 bytes  sha256=bc41ed730cfa2895d79eca4a0ee93e436fbdadda617bb395f67db686cd1dbe36
 qx/feeyo_v34.plugin 401 bytes
 sha check: OK
++ echo '--- qx v35 ---'
+--- qx v35 ---
++ python3 ci/qx_v35.py
+qx/feeyo_v35.js  21771 bytes  sha256=ef8569a9592e6c99d57665d7bae9d8164e9a4cdd153bf256f246369edf224b3d
+qx/feeyo_v35.plugin 375 bytes
+sha check: OK
 + ls -l qx
-total 80
--rw-r--r-- 1 runner runner 19549 Nov 30 03:06 feeyo_v32.js
--rw-r--r-- 1 runner runner   393 Nov 30 03:06 feeyo_v32.plugin
--rw-r--r-- 1 runner runner 20548 Nov 30 03:06 feeyo_v33.js
--rw-r--r-- 1 runner runner   367 Nov 30 03:06 feeyo_v33.plugin
--rw-r--r-- 1 runner runner 21380 Nov 30 03:06 feeyo_v34.js
--rw-r--r-- 1 runner runner   401 Nov 30 03:06 feeyo_v34.plugin
+total 108
+-rw-r--r-- 1 runner runner 19549 Nov 30 03:31 feeyo_v32.js
+-rw-r--r-- 1 runner runner   393 Nov 30 03:31 feeyo_v32.plugin
+-rw-r--r-- 1 runner runner 20548 Nov 30 03:31 feeyo_v33.js
+-rw-r--r-- 1 runner runner   367 Nov 30 03:31 feeyo_v33.plugin
+-rw-r--r-- 1 runner runner 21380 Nov 30 03:31 feeyo_v34.js
+-rw-r--r-- 1 runner runner   401 Nov 30 03:31 feeyo_v34.plugin
+-rw-r--r-- 1 runner runner 21771 Nov 30 03:31 feeyo_v35.js
+-rw-r--r-- 1 runner runner   375 Nov 30 03:31 feeyo_v35.plugin
