@@ -1,4 +1,4 @@
-+ rm -f 'dist/*.dylib'
++ rm -f dist/FeeyoV31.dylib
 + read -r u p
 + '[' -z https://h.uguu.se/dOBkjypUZpow.h ']'
 ++ dirname Sources/fnd.h
@@ -25,12 +25,6 @@ Ubuntu clang version 21.1.8 (6ubuntu1)
 Target: x86_64-pc-linux-gnu
 Thread model: posix
 InstalledDir: /usr/lib/llvm-21/bin
-+ sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/md5.c Sources/md5.h Sources/probe.m
-050058a5aea65465dea6e79d239b4f87d73cf127c616471ee57ba269872cfde1  Sources/FeeyoV25.m
-f5b5171c9a0d3197b5881b8ae3cf72f6ac2a43e57e3203efe6af6a922521e349  Sources/fnd.h
-25d28353222c359194348a3a67b243d583d55b77982bc01bb461535b858a6489  Sources/md5.c
-7fb0dc82c58f0248487eed40d62941b7c1e261965101e256eef217464bd369e1  Sources/md5.h
-449bc62b8f73cac3fb6b1eb328291d4ac108768dfc501c535cbb3681a619f866  Sources/probe.m
 + echo '--- md5 selftest ---'
 --- md5 selftest ---
 + cat
@@ -39,9 +33,6 @@ f5b5171c9a0d3197b5881b8ae3cf72f6ac2a43e57e3203efe6af6a922521e349  Sources/fnd.h
 d41d8cd98f00b204e9800998ecf8427e
 900150983cd24fb0d6963f7d28e17f72
 9e107d9d372bb6826bd81d3542a419d6
-+ echo '--- syntax check ---'
---- syntax check ---
-+ clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m
 + echo '--- full build ---'
 --- full build ---
 + bash build.sh
@@ -49,8 +40,19 @@ d41d8cd98f00b204e9800998ecf8427e
 OK: lld + dynamic_lookup + adhoc -> build/FeeyoV31.dylib (112736 bytes)
 + ls -l build
 total 72
--rwxr-xr-x 1 runner runner 112736 Nov 30 01:11 FeeyoV31.dylib
-+ file build/FeeyoV31.dylib
-build/FeeyoV31.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+-rwxr-xr-x 1 runner runner 112736 Nov 30 01:33 FeeyoV31.dylib
 + cp -v build/FeeyoV31.dylib dist/
 'build/FeeyoV31.dylib' -> 'dist/FeeyoV31.dylib'
++ echo '--- qx script (v32) ---'
+--- qx script (v32) ---
++ curl -sSL https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js -o a.js
++ sha256sum a.js
+0ebd1f2476801bfbbf7f60765ceff998354760561362d108d7024d8d46932505  a.js
++ python3 ci/qx_make.py
+qx/feeyo_v32.js  19549 bytes  sha256=9e81ecf87938e1e2948711511cea777eac483ada1d98c017ed340f58f50fee04
+qx/feeyo_v32.plugin 393 bytes
+sha check: OK
++ ls -l qx
+total 24
+-rw-r--r-- 1 runner runner 19549 Nov 30 01:33 feeyo_v32.js
+-rw-r--r-- 1 runner runner   393 Nov 30 01:33 feeyo_v32.plugin
