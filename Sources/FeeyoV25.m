@@ -806,6 +806,10 @@ static BOOL fd_code_ptr_ok(uintptr_t p)
  * 所以不需要「原函数地址」，只要校验 f 再照原样调用，语义完全一致。
  * 一次覆盖 dispatch_async / _f / after / group / barrier / sync / source / timer 全部路径。
  */
+#define FD_INTERPOSE(repl, orig) \
+    __attribute__((used)) static struct { const void *r; const void *o; } \
+    fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
+
 void *fd_h_callout(void *ctxt, void *f)
 {
     if (!f) return NULL;
