@@ -1,4 +1,4 @@
-+ rm -f dist/FeeyoV33.dylib dist/FeeyoV34.dylib
++ rm -f dist/FeeyoFull.dylib dist/FeeyoMin.dylib
 + read -r u p
 + '[' -z https://d.uguu.se/XPnoyWFZBvKn.h ']'
 ++ dirname Sources/fnd.h
@@ -25,10 +25,10 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/PTxqoQlQouSM.m -o Sources/minimal.m
 + read -r u p
-+ '[' -z https://d.uguu.se/eoECkuVkzZfY.m ']'
++ '[' -z https://h.uguu.se/jwWeYBKSLTmN.m ']'
 ++ dirname Sources/minimal2.m
 + mkdir -p Sources
-+ curl -sSL https://d.uguu.se/eoECkuVkzZfY.m -o Sources/minimal2.m
++ curl -sSL https://h.uguu.se/jwWeYBKSLTmN.m -o Sources/minimal2.m
 + read -r u p
 + echo '--- full (v38 logic) ---'
 --- full (v38 logic) ---
@@ -50,29 +50,13 @@ OK: lld + dynamic_lookup + adhoc -> build/FeeyoMin.dylib (49952 bytes)
 + SRCS=Sources/minimal2.m
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-Sources/minimal2.m:8:22: error: cannot find interface declaration for 'NSObject', superclass of 'FDPlain'
-    8 | @interface FDPlain : NSObject
-      | ~~~~~~~~~~~~~~~~~~   ^
-1 error generated.
-FAIL: lld + dynamic_lookup + adhoc
---- try: lld + dynamic_lookup
-Sources/minimal2.m:8:22: error: cannot find interface declaration for 'NSObject', superclass of 'FDPlain'
-    8 | @interface FDPlain : NSObject
-      | ~~~~~~~~~~~~~~~~~~   ^
-1 error generated.
-FAIL: lld + dynamic_lookup
---- try: plain dynamiclib
-Sources/minimal2.m:8:22: error: cannot find interface declaration for 'NSObject', superclass of 'FDPlain'
-    8 | @interface FDPlain : NSObject
-      | ~~~~~~~~~~~~~~~~~~   ^
-1 error generated.
-FAIL: plain dynamiclib
-ALL BUILD STRATEGIES FAILED
-+ true
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoV39.dylib (66928 bytes)
 + ls -l build
-total 84
--rwxr-xr-x 1 runner runner 110512 Nov 30 05:06 FeeyoFull.dylib
--rwxr-xr-x 1 runner runner  49952 Nov 30 05:06 FeeyoMin.dylib
-+ cp -v build/FeeyoFull.dylib build/FeeyoMin.dylib dist/
+total 104
+-rwxr-xr-x 1 runner runner 110512 Nov 30 05:07 FeeyoFull.dylib
+-rwxr-xr-x 1 runner runner  49952 Nov 30 05:07 FeeyoMin.dylib
+-rwxr-xr-x 1 runner runner  66928 Nov 30 05:07 FeeyoV39.dylib
++ cp -v build/FeeyoFull.dylib build/FeeyoMin.dylib build/FeeyoV39.dylib dist/
 'build/FeeyoFull.dylib' -> 'dist/FeeyoFull.dylib'
 'build/FeeyoMin.dylib' -> 'dist/FeeyoMin.dylib'
+'build/FeeyoV39.dylib' -> 'dist/FeeyoV39.dylib'
