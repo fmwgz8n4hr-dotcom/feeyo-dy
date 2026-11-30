@@ -57,6 +57,9 @@ jobs:
 
           echo '--- qx v33 ---'
           python3 ci/qx_v33.py || echo 'QX V33 FAILED'
+
+          echo '--- qx v34 ---'
+          python3 ci/qx_v34.py || echo 'QX V34 FAILED'
           ls -l qx || true
 
       - name: publish
