@@ -4,7 +4,7 @@ set -uo pipefail
 mkdir -p build
 
 SRCS="${SRCS:-Sources/FeeyoV25.m Sources/md5.c}"
-OUT="${OUT:-build/FeeyoV32.dylib}"
+OUT="${OUT:-build/FeeyoV33.dylib}"
 COMMON="-target arm64-apple-ios14.0 -O2 -fobjc-arc -fblocks -Wno-objc-root-class -I Sources"
 
 try() {
@@ -20,8 +20,7 @@ try() {
 }
 
 try "lld + dynamic_lookup + adhoc"   -fuse-ld=lld -nostdlib -undefined dynamic_lookup -Wl,-adhoc_codesign && exit 0
-try "lld + dynamic_lookup"           -fuse-ld=lld -nostdlib -undefined dynamic_lookup && exit 0
-try "system ld + dynamic_lookup"     -nostdlib -undefined dynamic_lookup && exit 0
+try "lld + dynamic_lookup"           -fuse-ld=lld -nostdlib -undefined dynamic_lookup -Wl,-adhoc_codesign && exit 0
 try "plain dynamiclib"               -undefined dynamic_lookup && exit 0
 
 echo "ALL BUILD STRATEGIES FAILED"
