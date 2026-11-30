@@ -25,17 +25,13 @@ jobs:
             curl -sSL "$u" -o "$p" || true
           done < ci/urls.txt
 
-          echo '--- qx v32 ---'
           curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
           python3 ci/qx_make.py || echo 'QX MAKE FAILED'
-
-          for v in 33 34 35 36 37; do
-            echo "--- qx v$v ---"
-            python3 ci/qx_v$v.py || echo "QX V$v FAILED"
-          done
+          for v in 33 34 35 36 37; do python3 ci/qx_v$v.py || echo "QX V$v FAILED"; done
           python3 ci/qx_v37fix.py || echo 'QX V37FIX FAILED'
           python3 ci/qx_v38.py || echo 'QX V38 FAILED'
           python3 ci/qx_v39.py || echo 'QX V39 FAILED'
+          python3 ci/qx_v40.py || echo 'QX V40 FAILED'
           ls -l qx || true
 
       - name: publish
