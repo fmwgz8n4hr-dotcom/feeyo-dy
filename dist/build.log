@@ -1,9 +1,9 @@
-+ rm -f 'dist/*.dylib'
++ rm -f dist/FeeyoV29.dylib
 + read -r u p
-+ '[' -z https://d.uguu.se/NlyCWbLVEVaj.h ']'
++ '[' -z https://h.uguu.se/eLyUwhomfAQu.h ']'
 ++ dirname Sources/fnd.h
 + mkdir -p Sources
-+ curl -sSL https://d.uguu.se/NlyCWbLVEVaj.h -o Sources/fnd.h
++ curl -sSL https://h.uguu.se/eLyUwhomfAQu.h -o Sources/fnd.h
 + read -r u p
 + '[' -z https://n.uguu.se/kDWyNoLyEdQO.h ']'
 ++ dirname Sources/md5.h
@@ -15,10 +15,10 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/XJNLjCSyesBH.c -o Sources/md5.c
 + read -r u p
-+ '[' -z https://n.uguu.se/gPPpPGNQWhcg.m ']'
++ '[' -z https://h.uguu.se/qOmSuoxvASbq.m ']'
 ++ dirname Sources/FeeyoV25.m
 + mkdir -p Sources
-+ curl -sSL https://n.uguu.se/gPPpPGNQWhcg.m -o Sources/FeeyoV25.m
++ curl -sSL https://h.uguu.se/qOmSuoxvASbq.m -o Sources/FeeyoV25.m
 + read -r u p
 + clang --version
 Ubuntu clang version 21.1.8 (6ubuntu1)
@@ -26,7 +26,7 @@ Target: x86_64-pc-linux-gnu
 Thread model: posix
 InstalledDir: /usr/lib/llvm-21/bin
 + sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/md5.c Sources/md5.h Sources/probe.m
-58002d499f654059264688150b913baf20542bcc33c2050429fb6439c4ddada8  Sources/FeeyoV25.m
+b052c86a368cb0a555592a855c03234a1b1006de9e3b0dfd1b3e61f18abf3c65  Sources/FeeyoV25.m
 dd770c910ca3e21da6a2281bac94ec7a449799802acb8b0996fe5a1d9c3f87fc  Sources/fnd.h
 25d28353222c359194348a3a67b243d583d55b77982bc01bb461535b858a6489  Sources/md5.c
 7fb0dc82c58f0248487eed40d62941b7c1e261965101e256eef217464bd369e1  Sources/md5.h
@@ -42,15 +42,168 @@ d41d8cd98f00b204e9800998ecf8427e
 + echo '--- syntax check ---'
 --- syntax check ---
 + clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m
+Sources/FeeyoV25.m:853:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:853:14: error: a parameter list without types is only allowed in a function definition
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      |              ^
+Sources/FeeyoV25.m:854:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:854:14: error: a parameter list without types is only allowed in a function definition
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      |              ^
+Sources/FeeyoV25.m:855:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:855:14: error: a parameter list without types is only allowed in a function definition
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      |              ^
+Sources/FeeyoV25.m:856:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:856:14: error: a parameter list without types is only allowed in a function definition
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      |              ^
+8 errors generated.
++ true
 + echo '--- full build ---'
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV29.dylib (111952 bytes)
+Sources/FeeyoV25.m:853:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:853:14: error: a parameter list without types is only allowed in a function definition
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      |              ^
+Sources/FeeyoV25.m:854:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:854:14: error: a parameter list without types is only allowed in a function definition
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      |              ^
+Sources/FeeyoV25.m:855:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:855:14: error: a parameter list without types is only allowed in a function definition
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      |              ^
+Sources/FeeyoV25.m:856:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:856:14: error: a parameter list without types is only allowed in a function definition
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      |              ^
+8 errors generated.
+FAIL: lld + dynamic_lookup + adhoc
+--- try: lld + dynamic_lookup
+Sources/FeeyoV25.m:853:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:853:14: error: a parameter list without types is only allowed in a function definition
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      |              ^
+Sources/FeeyoV25.m:854:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:854:14: error: a parameter list without types is only allowed in a function definition
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      |              ^
+Sources/FeeyoV25.m:855:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:855:14: error: a parameter list without types is only allowed in a function definition
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      |              ^
+Sources/FeeyoV25.m:856:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:856:14: error: a parameter list without types is only allowed in a function definition
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      |              ^
+8 errors generated.
+FAIL: lld + dynamic_lookup
+--- try: system ld + dynamic_lookup
+Sources/FeeyoV25.m:853:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:853:14: error: a parameter list without types is only allowed in a function definition
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      |              ^
+Sources/FeeyoV25.m:854:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:854:14: error: a parameter list without types is only allowed in a function definition
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      |              ^
+Sources/FeeyoV25.m:855:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:855:14: error: a parameter list without types is only allowed in a function definition
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      |              ^
+Sources/FeeyoV25.m:856:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:856:14: error: a parameter list without types is only allowed in a function definition
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      |              ^
+8 errors generated.
+FAIL: system ld + dynamic_lookup
+--- try: plain dynamiclib
+Sources/FeeyoV25.m:853:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:853:14: error: a parameter list without types is only allowed in a function definition
+  853 | FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+      |              ^
+Sources/FeeyoV25.m:854:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:854:14: error: a parameter list without types is only allowed in a function definition
+  854 | FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+      |              ^
+Sources/FeeyoV25.m:855:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:855:14: error: a parameter list without types is only allowed in a function definition
+  855 | FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+      |              ^
+Sources/FeeyoV25.m:856:1: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      | ^
+      | int
+Sources/FeeyoV25.m:856:14: error: a parameter list without types is only allowed in a function definition
+  856 | FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+      |              ^
+8 errors generated.
+FAIL: plain dynamiclib
+ALL BUILD STRATEGIES FAILED
++ true
 + ls -l build
-total 68
--rwxr-xr-x 1 runner runner 111952 Nov 30 00:46 FeeyoV29.dylib
-+ file build/FeeyoV29.dylib
-build/FeeyoV29.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
-+ cp -v build/FeeyoV29.dylib dist/
-'build/FeeyoV29.dylib' -> 'dist/FeeyoV29.dylib'
+total 0
++ file 'build/*.dylib'
+build/*.dylib: cannot open `build/*.dylib' (No such file or directory)
++ cp -v 'build/*.dylib' dist/
++ true

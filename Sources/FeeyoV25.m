@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v29] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v30] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -801,26 +801,59 @@ static BOOL fd_code_ptr_ok(uintptr_t p)
     return fd_ptr_in_code(p);
 }
 
-/* v29：钩在 libdispatch 真正执行 work 的那一帧。
- * _dispatch_client_callout(ctxt, f) 的实现就是 return f(ctxt);
- * 所以不需要「原函数地址」，只要校验 f 再照原样调用，语义完全一致。
- * 一次覆盖 dispatch_async / _f / after / group / barrier / sync / source / timer 全部路径。
+/* v30：_dispatch_client_callout 是私有符号（v29 启动即报 symbol not found in flat namespace），
+ * 改回「拦函数指针族 _f、转调未被拦截的 block 版」。
+ * v28 已经证明 block 族能正常 interpose 且转发链路可用（崩溃日志里有 fd_call_and_release 帧），
+ * 而 v28 拦了 block 族却没挡住毒指针 → 毒指针走的是 _f 这条路。
  */
-#define FD_INTERPOSE(repl, orig) \
-    __attribute__((used)) static struct { const void *r; const void *o; } \
-    fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
-
-void *fd_h_callout(void *ctxt, void *f)
+static void fd_h_dispatch_async_f(void *q, void *ctx, void *work)
 {
-    if (!f) return NULL;
-    if (!fd_code_ptr_ok((uintptr_t)f)) {
-        fd_log([NSString stringWithFormat:@"拦下野指针调用：work=%p 不在任何镜像内，已跳过", f]);
-        return NULL;
+    if (!fd_code_ptr_ok((uintptr_t)work)) {
+        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_async_f）：work=%p，已丢弃", work]);
+        return;
     }
-    return ((void *(*)(void *))f)(ctxt);
+    void *w = work;
+    void *c = ctx;
+    dispatch_async(q, ^{ ((void (*)(void *))w)(c); });
 }
 
-FD_INTERPOSE(fd_h_callout, _dispatch_client_callout);
+static void fd_h_dispatch_after_f(dispatch_time_t when, void *q, void *ctx, void *work)
+{
+    if (!fd_code_ptr_ok((uintptr_t)work)) {
+        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_after_f）：work=%p，已丢弃", work]);
+        return;
+    }
+    void *w = work;
+    void *c = ctx;
+    dispatch_after(when, q, ^{ ((void (*)(void *))w)(c); });
+}
+
+static void fd_h_group_async_f(void *g, void *q, void *ctx, void *work)
+{
+    if (!fd_code_ptr_ok((uintptr_t)work)) {
+        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_group_async_f）：work=%p，已丢弃", work]);
+        return;
+    }
+    void *w = work;
+    void *c = ctx;
+    dispatch_group_async(g, q, ^{ ((void (*)(void *))w)(c); });
+}
+
+static void fd_h_barrier_async_f(void *q, void *ctx, void *work)
+{
+    if (!fd_code_ptr_ok((uintptr_t)work)) {
+        fd_log([NSString stringWithFormat:@"拦下野指针函数（dispatch_barrier_async_f）：work=%p，已丢弃", work]);
+        return;
+    }
+    void *w = work;
+    void *c = ctx;
+    dispatch_barrier_async(q, ^{ ((void (*)(void *))w)(c); });
+}
+
+FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
 
 /* ---------- 入口 ---------- */
 
