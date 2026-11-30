@@ -20,11 +20,6 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/jhVXYpwmwXcY.m -o Sources/FeeyoV25.m
 + read -r u p
-+ clang --version
-Ubuntu clang version 21.1.8 (6ubuntu1)
-Target: x86_64-pc-linux-gnu
-Thread model: posix
-InstalledDir: /usr/lib/llvm-21/bin
 + echo '--- qx v32 ---'
 --- qx v32 ---
 + curl -sSL https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js -o a.js
@@ -69,30 +64,34 @@ qx/feeyo_v37.plugin 551 bytes
 sha check: MISMATCH expected 4c37d30ddfbbc01159165efcb1d083a04eef59c073f8ee16c5e42e56c48a45d2
 + echo 'QX V37 FAILED'
 QX V37 FAILED
-+ echo '--- qx v37 fix ---'
---- qx v37 fix ---
 + python3 ci/qx_v37fix.py
 qx/feeyo_v37.js  24249 bytes  sha256=6f8d636be3cee6e75016f56c07ef22e08eafecfc30ab495929712ac183dee704
 sha check: OK
-+ echo '--- qx v38 ---'
---- qx v38 ---
 + python3 ci/qx_v38.py
 qx/feeyo_v38.js  25109 bytes  sha256=70230b16dec320441e79c55fb7b8e7ef46a675cda094f003436f18618e4d55b4
 qx/feeyo_v38.plugin 691 bytes
 sha check: OK
++ python3 ci/qx_v39.py
+qx/feeyo_v39.js  27758 bytes  sha256=9099cb954708c768f8258ef2782a26437ef7a73430eb95ffbe26ad2bf2265eed
+qx/feeyo_v39.plugin 971 bytes
+sha check: MISMATCH expected 75d8935f39add67592dc91db506feb675503648688fefeae0e339ee116245409
++ echo 'QX V39 FAILED'
+QX V39 FAILED
 + ls -l qx
-total 196
--rw-r--r-- 1 runner runner 19549 Nov 30 03:57 feeyo_v32.js
--rw-r--r-- 1 runner runner   393 Nov 30 03:57 feeyo_v32.plugin
--rw-r--r-- 1 runner runner 20548 Nov 30 03:57 feeyo_v33.js
--rw-r--r-- 1 runner runner   367 Nov 30 03:57 feeyo_v33.plugin
--rw-r--r-- 1 runner runner 21380 Nov 30 03:57 feeyo_v34.js
--rw-r--r-- 1 runner runner   401 Nov 30 03:57 feeyo_v34.plugin
--rw-r--r-- 1 runner runner 21771 Nov 30 03:57 feeyo_v35.js
--rw-r--r-- 1 runner runner   375 Nov 30 03:57 feeyo_v35.plugin
--rw-r--r-- 1 runner runner 21921 Nov 30 03:57 feeyo_v36.js
--rw-r--r-- 1 runner runner   372 Nov 30 03:57 feeyo_v36.plugin
--rw-r--r-- 1 runner runner 24249 Nov 30 03:57 feeyo_v37.js
--rw-r--r-- 1 runner runner   551 Nov 30 03:57 feeyo_v37.plugin
--rw-r--r-- 1 runner runner 25109 Nov 30 03:57 feeyo_v38.js
--rw-r--r-- 1 runner runner   691 Nov 30 03:57 feeyo_v38.plugin
+total 228
+-rw-r--r-- 1 runner runner 19549 Nov 30 04:02 feeyo_v32.js
+-rw-r--r-- 1 runner runner   393 Nov 30 04:02 feeyo_v32.plugin
+-rw-r--r-- 1 runner runner 20548 Nov 30 04:02 feeyo_v33.js
+-rw-r--r-- 1 runner runner   367 Nov 30 04:02 feeyo_v33.plugin
+-rw-r--r-- 1 runner runner 21380 Nov 30 04:02 feeyo_v34.js
+-rw-r--r-- 1 runner runner   401 Nov 30 04:02 feeyo_v34.plugin
+-rw-r--r-- 1 runner runner 21771 Nov 30 04:02 feeyo_v35.js
+-rw-r--r-- 1 runner runner   375 Nov 30 04:02 feeyo_v35.plugin
+-rw-r--r-- 1 runner runner 21921 Nov 30 04:02 feeyo_v36.js
+-rw-r--r-- 1 runner runner   372 Nov 30 04:02 feeyo_v36.plugin
+-rw-r--r-- 1 runner runner 24249 Nov 30 04:02 feeyo_v37.js
+-rw-r--r-- 1 runner runner   551 Nov 30 04:02 feeyo_v37.plugin
+-rw-r--r-- 1 runner runner 25109 Nov 30 04:02 feeyo_v38.js
+-rw-r--r-- 1 runner runner   691 Nov 30 04:02 feeyo_v38.plugin
+-rw-r--r-- 1 runner runner 27758 Nov 30 04:02 feeyo_v39.js
+-rw-r--r-- 1 runner runner   971 Nov 30 04:02 feeyo_v39.plugin
