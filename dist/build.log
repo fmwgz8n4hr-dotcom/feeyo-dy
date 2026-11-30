@@ -1,4 +1,4 @@
-+ rm -f dist/FeeyoV32.dylib
++ rm -f 'dist/*.dylib'
 + read -r u p
 + '[' -z https://d.uguu.se/qbPTAbfTpAXJ.h ']'
 ++ dirname Sources/fnd.h
@@ -179,39 +179,54 @@ ALL BUILD STRATEGIES FAILED
 qx/feeyo_v32.js  19549 bytes  sha256=9e81ecf87938e1e2948711511cea777eac483ada1d98c017ed340f58f50fee04
 qx/feeyo_v32.plugin 393 bytes
 sha check: OK
++ for v in 33 34 35 36 37
 + echo '--- qx v33 ---'
 --- qx v33 ---
 + python3 ci/qx_v33.py
 qx/feeyo_v33.js  20548 bytes  sha256=059bd983422d23692cf28dfc6caf23f73b4cc1f7844e296f725c8eb20ebe15d0
 qx/feeyo_v33.plugin 367 bytes
 sha check: OK
++ for v in 33 34 35 36 37
 + echo '--- qx v34 ---'
 --- qx v34 ---
 + python3 ci/qx_v34.py
 qx/feeyo_v34.js  21380 bytes  sha256=bc41ed730cfa2895d79eca4a0ee93e436fbdadda617bb395f67db686cd1dbe36
 qx/feeyo_v34.plugin 401 bytes
 sha check: OK
++ for v in 33 34 35 36 37
 + echo '--- qx v35 ---'
 --- qx v35 ---
 + python3 ci/qx_v35.py
 qx/feeyo_v35.js  21771 bytes  sha256=ef8569a9592e6c99d57665d7bae9d8164e9a4cdd153bf256f246369edf224b3d
 qx/feeyo_v35.plugin 375 bytes
 sha check: OK
++ for v in 33 34 35 36 37
 + echo '--- qx v36 ---'
 --- qx v36 ---
 + python3 ci/qx_v36.py
 qx/feeyo_v36.js  21921 bytes  sha256=65624ff139e37a5aeabd4b8af37b57a7b2da04e51d9e36bd77406930468262c5
 qx/feeyo_v36.plugin 372 bytes
 sha check: OK
++ for v in 33 34 35 36 37
++ echo '--- qx v37 ---'
+--- qx v37 ---
++ python3 ci/qx_v37.py
+qx/feeyo_v37.js  24233 bytes  sha256=2a93ebc763f4ad94be5e1e8f92bfd90e2e362d2e43440baa7024ebf70fe4dcbf
+qx/feeyo_v37.plugin 551 bytes
+sha check: MISMATCH expected 4c37d30ddfbbc01159165efcb1d083a04eef59c073f8ee16c5e42e56c48a45d2
++ echo 'QX V37 FAILED'
+QX V37 FAILED
 + ls -l qx
-total 136
--rw-r--r-- 1 runner runner 19549 Nov 30 03:43 feeyo_v32.js
--rw-r--r-- 1 runner runner   393 Nov 30 03:43 feeyo_v32.plugin
--rw-r--r-- 1 runner runner 20548 Nov 30 03:43 feeyo_v33.js
--rw-r--r-- 1 runner runner   367 Nov 30 03:43 feeyo_v33.plugin
--rw-r--r-- 1 runner runner 21380 Nov 30 03:43 feeyo_v34.js
--rw-r--r-- 1 runner runner   401 Nov 30 03:43 feeyo_v34.plugin
--rw-r--r-- 1 runner runner 21771 Nov 30 03:43 feeyo_v35.js
--rw-r--r-- 1 runner runner   375 Nov 30 03:43 feeyo_v35.plugin
--rw-r--r-- 1 runner runner 21921 Nov 30 03:43 feeyo_v36.js
--rw-r--r-- 1 runner runner   372 Nov 30 03:43 feeyo_v36.plugin
+total 164
+-rw-r--r-- 1 runner runner 19549 Nov 30 03:50 feeyo_v32.js
+-rw-r--r-- 1 runner runner   393 Nov 30 03:50 feeyo_v32.plugin
+-rw-r--r-- 1 runner runner 20548 Nov 30 03:50 feeyo_v33.js
+-rw-r--r-- 1 runner runner   367 Nov 30 03:50 feeyo_v33.plugin
+-rw-r--r-- 1 runner runner 21380 Nov 30 03:50 feeyo_v34.js
+-rw-r--r-- 1 runner runner   401 Nov 30 03:50 feeyo_v34.plugin
+-rw-r--r-- 1 runner runner 21771 Nov 30 03:50 feeyo_v35.js
+-rw-r--r-- 1 runner runner   375 Nov 30 03:50 feeyo_v35.plugin
+-rw-r--r-- 1 runner runner 21921 Nov 30 03:50 feeyo_v36.js
+-rw-r--r-- 1 runner runner   372 Nov 30 03:50 feeyo_v36.plugin
+-rw-r--r-- 1 runner runner 24233 Nov 30 03:50 feeyo_v37.js
+-rw-r--r-- 1 runner runner   551 Nov 30 03:50 feeyo_v37.plugin
