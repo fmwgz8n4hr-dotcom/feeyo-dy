@@ -25,29 +25,54 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/PTxqoQlQouSM.m -o Sources/minimal.m
 + read -r u p
-+ clang --version
-Ubuntu clang version 21.1.8 (6ubuntu1)
-Target: x86_64-pc-linux-gnu
-Thread model: posix
-InstalledDir: /usr/lib/llvm-21/bin
-+ echo '--- FeeyoV33 (full) ---'
---- FeeyoV33 (full) ---
-+ OUT=build/FeeyoV33.dylib
++ '[' -z https://d.uguu.se/eoECkuVkzZfY.m ']'
+++ dirname Sources/minimal2.m
++ mkdir -p Sources
++ curl -sSL https://d.uguu.se/eoECkuVkzZfY.m -o Sources/minimal2.m
++ read -r u p
++ echo '--- full (v38 logic) ---'
+--- full (v38 logic) ---
++ OUT=build/FeeyoFull.dylib
 + SRCS='Sources/FeeyoV25.m Sources/md5.c'
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV33.dylib (110512 bytes)
-+ echo '--- FeeyoV34 (minimal, no-op) ---'
---- FeeyoV34 (minimal, no-op) ---
-+ OUT=build/FeeyoV34.dylib
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoFull.dylib (110512 bytes)
++ echo '--- minimal (no class) ---'
+--- minimal (no class) ---
++ OUT=build/FeeyoMin.dylib
 + SRCS=Sources/minimal.m
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV34.dylib (49952 bytes)
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoMin.dylib (49952 bytes)
++ echo '--- minimal + 1 empty class (v39) ---'
+--- minimal + 1 empty class (v39) ---
++ OUT=build/FeeyoV39.dylib
++ SRCS=Sources/minimal2.m
++ bash build.sh
+--- try: lld + dynamic_lookup + adhoc
+Sources/minimal2.m:8:22: error: cannot find interface declaration for 'NSObject', superclass of 'FDPlain'
+    8 | @interface FDPlain : NSObject
+      | ~~~~~~~~~~~~~~~~~~   ^
+1 error generated.
+FAIL: lld + dynamic_lookup + adhoc
+--- try: lld + dynamic_lookup
+Sources/minimal2.m:8:22: error: cannot find interface declaration for 'NSObject', superclass of 'FDPlain'
+    8 | @interface FDPlain : NSObject
+      | ~~~~~~~~~~~~~~~~~~   ^
+1 error generated.
+FAIL: lld + dynamic_lookup
+--- try: plain dynamiclib
+Sources/minimal2.m:8:22: error: cannot find interface declaration for 'NSObject', superclass of 'FDPlain'
+    8 | @interface FDPlain : NSObject
+      | ~~~~~~~~~~~~~~~~~~   ^
+1 error generated.
+FAIL: plain dynamiclib
+ALL BUILD STRATEGIES FAILED
++ true
 + ls -l build
 total 84
--rwxr-xr-x 1 runner runner 110512 Nov 30 05:01 FeeyoV33.dylib
--rwxr-xr-x 1 runner runner  49952 Nov 30 05:01 FeeyoV34.dylib
-+ cp -v build/FeeyoV33.dylib build/FeeyoV34.dylib dist/
-'build/FeeyoV33.dylib' -> 'dist/FeeyoV33.dylib'
-'build/FeeyoV34.dylib' -> 'dist/FeeyoV34.dylib'
+-rwxr-xr-x 1 runner runner 110512 Nov 30 05:06 FeeyoFull.dylib
+-rwxr-xr-x 1 runner runner  49952 Nov 30 05:06 FeeyoMin.dylib
++ cp -v build/FeeyoFull.dylib build/FeeyoMin.dylib dist/
+'build/FeeyoFull.dylib' -> 'dist/FeeyoFull.dylib'
+'build/FeeyoMin.dylib' -> 'dist/FeeyoMin.dylib'
