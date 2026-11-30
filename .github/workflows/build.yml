@@ -47,12 +47,10 @@ jobs:
 
           echo '--- full build ---'
           bash build.sh || true
-          ls -l build || true
           cp -v build/*.dylib dist/ 2>/dev/null || true
 
           echo '--- qx v32 ---'
           curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
-          sha256sum a.js || true
           python3 ci/qx_make.py || echo 'QX MAKE FAILED'
 
           echo '--- qx v33 ---'
@@ -60,6 +58,9 @@ jobs:
 
           echo '--- qx v34 ---'
           python3 ci/qx_v34.py || echo 'QX V34 FAILED'
+
+          echo '--- qx v35 ---'
+          python3 ci/qx_v35.py || echo 'QX V35 FAILED'
           ls -l qx || true
 
       - name: publish
