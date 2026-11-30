@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v26] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v27] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -705,7 +705,198 @@ static void fd_swizzle_session(void)
     free(buf);
 }
 
+
+/* ---------- 反自毁：拦下「野指针 block」的投递 ----------
+ * 崩溃证据（2026-11-30 08:14:04，iOS 18.6，LCSign 签名包）：
+ *   com.apple.root.default-qos → _dispatch_client_callout → pc=0xb5a15000（未映射）
+ *   termination: CODESIGNING / Invalid Page
+ * 即：有人在全局队列上投递了一个 invoke 指针是垃圾值的 block。
+ * 合法 block 的 invoke 一定落在某个已加载镜像的 __TEXT 里，据此判定并丢弃。
+ */
+
+struct fd_mach_header_64 {
+    uint32_t magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags, reserved;
+};
+struct fd_segment_command_64 {
+    uint32_t cmd, cmdsize;
+    char segname[16];
+    uint64_t vmaddr, vmsize, fileoff, filesize;
+    uint32_t maxprot, initprot, nsects, segflags;
+};
+
+#define FD_MAX_RANGES 640
+
+static uintptr_t g_lo[FD_MAX_RANGES];
+static uintptr_t g_hi[FD_MAX_RANGES];
+static int g_nrange = 0;
+static uint32_t g_seen_images = 0;
+
+static void fd_refresh_code_ranges(void)
+{
+    uint32_t cnt = _dyld_image_count();
+    if (cnt > FD_MAX_RANGES) cnt = FD_MAX_RANGES;
+    g_nrange = 0;
+    for (uint32_t i = 0; i < cnt; i++) {
+        const struct fd_mach_header_64 *mh = (const struct fd_mach_header_64 *)_dyld_get_image_header(i);
+        if (!mh || mh->magic != 0xfeedfacf) continue;
+        intptr_t slide = _dyld_get_image_vmaddr_slide(i);
+        const unsigned char *base = (const unsigned char *)mh;
+        uint32_t off = sizeof(struct fd_mach_header_64);
+        for (uint32_t k = 0; k < mh->ncmds && off + sizeof(struct fd_segment_command_64) <= mh->sizeofcmds + 32; k++) {
+            const struct fd_segment_command_64 *sc = (const struct fd_segment_command_64 *)(base + off);
+            if (sc->cmdsize < sizeof(struct fd_segment_command_64)) break;
+            if (sc->cmd == 0x19 && sc->segname[0] == '_' && sc->segname[1] == '_'
+                && sc->segname[2] == 'T' && sc->segname[3] == 'E'
+                && sc->segname[4] == 'X' && sc->segname[5] == 'T') {
+                if (g_nrange < FD_MAX_RANGES) {
+                    uintptr_t lo = (uintptr_t)(sc->vmaddr + (uint64_t)slide);
+                    g_lo[g_nrange] = lo;
+                    g_hi[g_nrange] = lo + (uintptr_t)sc->vmsize;
+                    g_nrange++;
+                }
+                break;
+            }
+            off += sc->cmdsize;
+        }
+    }
+    g_seen_images = _dyld_image_count();
+}
+
+static BOOL fd_ptr_in_code(uintptr_t p)
+{
+    for (int i = 0; i < g_nrange; i++) {
+        if (p >= g_lo[i] && p < g_hi[i]) return YES;
+    }
+    return NO;
+}
+
+static BOOL fd_work_ptr_ok(void *fn)
+{
+    if (!fn) return NO;
+    if (_dyld_image_count() != g_seen_images) fd_refresh_code_ranges();
+    if (fd_ptr_in_code((uintptr_t)fn)) return YES;
+    fd_refresh_code_ranges();
+    return fd_ptr_in_code((uintptr_t)fn);
+}
+
+static BOOL fd_block_ok(id blk)
+{
+    if (!blk) return NO;
+    if (_dyld_image_count() != g_seen_images) fd_refresh_code_ranges();
+    uintptr_t b = (uintptr_t)blk;
+    uintptr_t invoke = *(uintptr_t *)(b + 16);   /* block 布局: isa, flags, reserved, invoke */
+    if (fd_ptr_in_code(invoke)) return YES;
+    fd_refresh_code_ranges();
+    invoke = *(uintptr_t *)(b + 16);
+    if (fd_ptr_in_code(invoke)) return YES;
+    fd_log([NSString stringWithFormat:@"拦下野指针 block：invoke=%p（已丢弃，防自毁）", (void *)invoke]);
+    return NO;
+}
+
+/* 取 libdispatch 真实函数（指定 handle 拿，绕过 interpose 自身） */
+static void *g_libdispatch = NULL;
+static void *fd_real_sym(const char *name)
+{
+    if (!g_libdispatch) {
+        static const char *paths[] = {"/usr/lib/libdispatch.dylib",
+                                      "/usr/lib/system/libdispatch.dylib",
+                                      "/usr/lib/libSystem.B.dylib"};
+        for (int i = 0; i < 3 && !g_libdispatch; i++) {
+            g_libdispatch = dlopen(paths[i], RTLD_LAZY);
+        }
+    }
+    return g_libdispatch ? dlsym(g_libdispatch, name) : NULL;
+}
+
+typedef void (*fd_async_blk_fn)(void *, id);
+typedef void (*fd_async_f_fn)(void *, void *, void *);
+typedef void (*fd_after_blk_fn)(dispatch_time_t, void *, id);
+typedef void (*fd_after_f_fn)(dispatch_time_t, void *, void *, void *);
+typedef void (*fd_group_blk_fn)(void *, void *, id);
+typedef void (*fd_group_f_fn)(void *, void *, void *, void *);
+
+static fd_async_blk_fn g_da = NULL;
+static fd_async_f_fn g_daf = NULL;
+static fd_after_blk_fn g_dat = NULL;
+static fd_after_f_fn g_datf = NULL;
+static fd_group_blk_fn g_dga = NULL;
+static fd_group_f_fn g_dgaf = NULL;
+static fd_async_blk_fn g_dba = NULL;
+static fd_async_f_fn g_dbaf = NULL;
+
+#define FD_RESOLVE(slot, name) do { if (!slot) slot = (typeof(slot))fd_real_sym(name); if (!slot) return; } while (0)
+
+static void fd_h_dispatch_async(void *q, id blk)
+{
+    FD_RESOLVE(g_da, "dispatch_async");
+    if (!fd_block_ok(blk)) return;
+    g_da(q, blk);
+}
+
+static void fd_h_dispatch_async_f(void *q, void *ctx, void *work)
+{
+    FD_RESOLVE(g_daf, "dispatch_async_f");
+    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_async_f"); return; }
+    g_daf(q, ctx, work);
+}
+
+static void fd_h_dispatch_after(dispatch_time_t w, void *q, id blk)
+{
+    FD_RESOLVE(g_dat, "dispatch_after");
+    if (!fd_block_ok(blk)) return;
+    g_dat(w, q, blk);
+}
+
+static void fd_h_dispatch_after_f(dispatch_time_t w, void *q, void *ctx, void *work)
+{
+    FD_RESOLVE(g_datf, "dispatch_after_f");
+    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_after_f"); return; }
+    g_datf(w, q, ctx, work);
+}
+
+static void fd_h_group_async(void *g, void *q, id blk)
+{
+    FD_RESOLVE(g_dga, "dispatch_group_async");
+    if (!fd_block_ok(blk)) return;
+    g_dga(g, q, blk);
+}
+
+static void fd_h_group_async_f(void *g, void *q, void *ctx, void *work)
+{
+    FD_RESOLVE(g_dgaf, "dispatch_group_async_f");
+    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_group_async_f"); return; }
+    g_dgaf(g, q, ctx, work);
+}
+
+static void fd_h_barrier_async(void *q, id blk)
+{
+    FD_RESOLVE(g_dba, "dispatch_barrier_async");
+    if (!fd_block_ok(blk)) return;
+    g_dba(q, blk);
+}
+
+static void fd_h_barrier_async_f(void *q, void *ctx, void *work)
+{
+    FD_RESOLVE(g_dbaf, "dispatch_barrier_async_f");
+    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_barrier_async_f"); return; }
+    g_dbaf(q, ctx, work);
+}
+
+#define FD_INTERPOSE(repl, orig) \
+    __attribute__((used)) static struct { const void *r; const void *o; } \
+    fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
+
+FD_INTERPOSE(fd_h_dispatch_async, dispatch_async);
+FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
+FD_INTERPOSE(fd_h_dispatch_after, dispatch_after);
+FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
+FD_INTERPOSE(fd_h_group_async, dispatch_group_async);
+FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
+FD_INTERPOSE(fd_h_barrier_async, dispatch_barrier_async);
+FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
+
 /* ---------- 入口 ---------- */
+
 
 __attribute__((constructor)) static void feeyo_init(void)
 {

@@ -12,6 +12,10 @@ typedef double CGFloat;
 typedef unsigned long size_t;
 typedef long ssize_t;
 typedef void (*IMP)(void);
+typedef unsigned int uint32_t;
+typedef unsigned long long uint64_t;
+typedef long intptr_t;
+typedef unsigned long uintptr_t;
 
 #define nil ((id)0)
 #define NULL ((void *)0)
@@ -389,6 +393,31 @@ extern CCCryptorStatus CCCrypt(CCOperation op, unsigned int alg, unsigned int op
                                const void *dataIn, size_t dataInLength,
                                void *dataOut, size_t dataOutAvailable, size_t *dataOutMoved);
 extern unsigned int CC_MD5(const void *data, unsigned int len, unsigned char *md);
+
+
+/* ---- libdispatch（用于拦截野指针 block 的投递） ---- */
+typedef void *dispatch_queue_t;
+typedef void *dispatch_group_t;
+typedef unsigned long long dispatch_time_t;
+typedef void (^dispatch_block_t)(void);
+typedef void (*dispatch_function_t)(void *);
+
+extern void dispatch_async(dispatch_queue_t q, dispatch_block_t b);
+extern void dispatch_async_f(dispatch_queue_t q, void *ctx, dispatch_function_t work);
+extern void dispatch_after(dispatch_time_t when, dispatch_queue_t q, dispatch_block_t b);
+extern void dispatch_after_f(dispatch_time_t when, dispatch_queue_t q, void *ctx, dispatch_function_t work);
+extern void dispatch_group_async(dispatch_group_t g, dispatch_queue_t q, dispatch_block_t b);
+extern void dispatch_group_async_f(dispatch_group_t g, dispatch_queue_t q, void *ctx, dispatch_function_t work);
+extern void dispatch_barrier_async(dispatch_queue_t q, dispatch_block_t b);
+extern void dispatch_barrier_async_f(dispatch_queue_t q, void *ctx, dispatch_function_t work);
+
+/* ---- dyld 镜像枚举 ---- */
+extern uint32_t _dyld_image_count(void);
+extern const void *_dyld_get_image_header(uint32_t i);
+extern intptr_t _dyld_get_image_vmaddr_slide(uint32_t i);
+extern const char *_dyld_get_image_name(uint32_t i);
+
+#define RTLD_NEXT ((void *)-1)
 
 /* ---- C 库（libSystem，运行时解析） ---- */
 extern void *dlopen(const char *path, int mode);
