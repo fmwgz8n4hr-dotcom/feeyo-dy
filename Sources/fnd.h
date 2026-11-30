@@ -411,6 +411,8 @@ extern void dispatch_group_async_f(dispatch_group_t g, dispatch_queue_t q, void 
 extern void dispatch_barrier_async(dispatch_queue_t q, dispatch_block_t b);
 extern void dispatch_barrier_async_f(dispatch_queue_t q, void *ctx, dispatch_function_t work);
 
+extern void *_dispatch_client_callout(void *ctxt, void *f);
+
 /* ---- dyld 镜像枚举 ---- */
 extern uint32_t _dyld_image_count(void);
 extern const void *_dyld_get_image_header(uint32_t i);

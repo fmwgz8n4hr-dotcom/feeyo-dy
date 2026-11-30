@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v28] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v29] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -791,72 +791,32 @@ static void fd_maybe_refresh(void)
     g_refreshing = 0;
 }
 
-/* 合法 block 的 invoke 一定落在某个已加载镜像的 __TEXT 里 */
-static BOOL fd_block_ok(id blk, const char *who)
+/* 合法 work / block invoke 一定落在某个已加载镜像的 __TEXT 里 */
+static BOOL fd_code_ptr_ok(uintptr_t p)
 {
-    if (!blk) return NO;
+    if (!p) return NO;
     fd_maybe_refresh();
-    uintptr_t b = (uintptr_t)blk;
-    uintptr_t invoke = *(uintptr_t *)(b + 16);   /* block 布局: isa, flags, reserved, invoke */
-    if (fd_ptr_in_code(invoke)) return YES;
+    if (fd_ptr_in_code(p)) return YES;
     if (!g_refreshing) fd_refresh_code_ranges();
-    invoke = *(uintptr_t *)(b + 16);
-    if (fd_ptr_in_code(invoke)) return YES;
-    fd_log([NSString stringWithFormat:@"拦下野指针 block（%s）：invoke=%p 不在任何镜像内，已丢弃",
-            who, (void *)invoke]);
-    return NO;
+    return fd_ptr_in_code(p);
 }
 
-/* 转发用的调用器：跑完把 copy 出来的 block 释放掉 */
-static void fd_call_and_release(void *ctxt)
+/* v29：钩在 libdispatch 真正执行 work 的那一帧。
+ * _dispatch_client_callout(ctxt, f) 的实现就是 return f(ctxt);
+ * 所以不需要「原函数地址」，只要校验 f 再照原样调用，语义完全一致。
+ * 一次覆盖 dispatch_async / _f / after / group / barrier / sync / source / timer 全部路径。
+ */
+void *fd_h_callout(void *ctxt, void *f)
 {
-    if (!ctxt) return;
-    uintptr_t invoke = *(uintptr_t *)((uintptr_t)ctxt + 16);
-    if (invoke) ((void (*)(void *))invoke)(ctxt);
-    _Block_release((void *)ctxt);
+    if (!f) return NULL;
+    if (!fd_code_ptr_ok((uintptr_t)f)) {
+        fd_log([NSString stringWithFormat:@"拦下野指针调用：work=%p 不在任何镜像内，已跳过", f]);
+        return NULL;
+    }
+    return ((void *(*)(void *))f)(ctxt);
 }
 
-/* 只拦 block 版；转调未拦截的 _f 版（不需要「原函数地址」，也就不会递归） */
-static void fd_h_dispatch_async(void *q, id blk)
-{
-    if (!fd_block_ok(blk, "dispatch_async")) return;
-    void *copy = _Block_copy(blk);
-    if (!copy) return;
-    dispatch_async_f(q, copy, fd_call_and_release);
-}
-
-static void fd_h_dispatch_after(dispatch_time_t when, void *q, id blk)
-{
-    if (!fd_block_ok(blk, "dispatch_after")) return;
-    void *copy = _Block_copy(blk);
-    if (!copy) return;
-    dispatch_after_f(when, q, copy, fd_call_and_release);
-}
-
-static void fd_h_group_async(void *g, void *q, id blk)
-{
-    if (!fd_block_ok(blk, "dispatch_group_async")) return;
-    void *copy = _Block_copy(blk);
-    if (!copy) return;
-    dispatch_group_async_f(g, q, copy, fd_call_and_release);
-}
-
-static void fd_h_barrier_async(void *q, id blk)
-{
-    if (!fd_block_ok(blk, "dispatch_barrier_async")) return;
-    void *copy = _Block_copy(blk);
-    if (!copy) return;
-    dispatch_barrier_async_f(q, copy, fd_call_and_release);
-}
-
-#define FD_INTERPOSE(repl, orig) \
-    __attribute__((used)) static struct { const void *r; const void *o; } \
-    fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
-
-FD_INTERPOSE(fd_h_dispatch_async, dispatch_async);
-FD_INTERPOSE(fd_h_dispatch_after, dispatch_after);
-FD_INTERPOSE(fd_h_group_async, dispatch_group_async);
-FD_INTERPOSE(fd_h_barrier_async, dispatch_barrier_async);
+FD_INTERPOSE(fd_h_callout, _dispatch_client_callout);
 
 /* ---------- 入口 ---------- */
 
