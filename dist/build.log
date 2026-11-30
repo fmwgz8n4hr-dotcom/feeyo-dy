@@ -216,17 +216,27 @@ qx/feeyo_v37.plugin 551 bytes
 sha check: MISMATCH expected 4c37d30ddfbbc01159165efcb1d083a04eef59c073f8ee16c5e42e56c48a45d2
 + echo 'QX V37 FAILED'
 QX V37 FAILED
++ echo '--- qx v37 fix ---'
+--- qx v37 fix ---
++ python3 ci/qx_v37fix.py
+qx/feeyo_v37.js  24249 bytes  sha256=6f8d636be3cee6e75016f56c07ef22e08eafecfc30ab495929712ac183dee704
+sha check: OK
++ node --version
+v24.22.3
++ python3 -c 'import pathlib;s=pathlib.Path('\''qx/feeyo_v37.js'\'').read_text();import sys;sys.exit(0 if ('\''var mk in'\'' not in s and '\''var out = {}, seen'\'' in s) else 1)'
++ echo 'v37 sanity OK'
+v37 sanity OK
 + ls -l qx
 total 164
--rw-r--r-- 1 runner runner 19549 Nov 30 03:50 feeyo_v32.js
--rw-r--r-- 1 runner runner   393 Nov 30 03:50 feeyo_v32.plugin
--rw-r--r-- 1 runner runner 20548 Nov 30 03:50 feeyo_v33.js
--rw-r--r-- 1 runner runner   367 Nov 30 03:50 feeyo_v33.plugin
--rw-r--r-- 1 runner runner 21380 Nov 30 03:50 feeyo_v34.js
--rw-r--r-- 1 runner runner   401 Nov 30 03:50 feeyo_v34.plugin
--rw-r--r-- 1 runner runner 21771 Nov 30 03:50 feeyo_v35.js
--rw-r--r-- 1 runner runner   375 Nov 30 03:50 feeyo_v35.plugin
--rw-r--r-- 1 runner runner 21921 Nov 30 03:50 feeyo_v36.js
--rw-r--r-- 1 runner runner   372 Nov 30 03:50 feeyo_v36.plugin
--rw-r--r-- 1 runner runner 24233 Nov 30 03:50 feeyo_v37.js
--rw-r--r-- 1 runner runner   551 Nov 30 03:50 feeyo_v37.plugin
+-rw-r--r-- 1 runner runner 19549 Nov 30 03:51 feeyo_v32.js
+-rw-r--r-- 1 runner runner   393 Nov 30 03:51 feeyo_v32.plugin
+-rw-r--r-- 1 runner runner 20548 Nov 30 03:51 feeyo_v33.js
+-rw-r--r-- 1 runner runner   367 Nov 30 03:51 feeyo_v33.plugin
+-rw-r--r-- 1 runner runner 21380 Nov 30 03:51 feeyo_v34.js
+-rw-r--r-- 1 runner runner   401 Nov 30 03:51 feeyo_v34.plugin
+-rw-r--r-- 1 runner runner 21771 Nov 30 03:51 feeyo_v35.js
+-rw-r--r-- 1 runner runner   375 Nov 30 03:51 feeyo_v35.plugin
+-rw-r--r-- 1 runner runner 21921 Nov 30 03:51 feeyo_v36.js
+-rw-r--r-- 1 runner runner   372 Nov 30 03:51 feeyo_v36.plugin
+-rw-r--r-- 1 runner runner 24249 Nov 30 03:51 feeyo_v37.js
+-rw-r--r-- 1 runner runner   551 Nov 30 03:51 feeyo_v37.plugin

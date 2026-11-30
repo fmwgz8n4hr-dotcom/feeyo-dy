@@ -360,8 +360,8 @@ function apiGet(path, params, cb) {
     + ' tokSpecial=' + (/[^A-Za-z0-9]/.test(String(bp.token || '')) ? 1 : 0)
     + ' tokLen=' + String(bp.token || '').length
     + ' keys=' + Object.keys(bp).sort().join(','));
-  for (var mk in out0) out[mk] = out0[mk];
-  var seen = {}, pages = 0, maxPages = 0, retried = true;
+  var out = {}, seen = {}, pages = 0, maxPages = 0, retried = true;
+  for (var mkey in out0) out[mkey] = out0[mkey];
   function step() {
     if (pages >= maxPages) { return finish(); }
     var params = {}, k;
