@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v33] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v35] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -452,6 +452,103 @@ static void fd_emit(id root, NSMutableDictionary *data, NSArray *items,
     if (done) done(nb);
 }
 
+/* ---------- 抓取池：把 App 自己请求的 screenList/overviewv6 响应存下来 ---------- */
+
+static NSString *fd_url_path(NSString *url)
+{
+    if (!url) return @"";
+    NSArray *p = [url componentsSeparatedByString:@"?"];
+    return [[p objectAtIndex:0] lowercaseString];
+}
+
+static BOOL fd_is_capture_url(NSString *url)
+{
+    NSString *p = fd_url_path(url);
+    if ([p containsString:@"/airport/screenlist"]) return YES;
+    if ([p containsString:@"/airport/quantizescreenlist"]) return YES;
+    if ([p containsString:@"/v4/airport/overviewv6"]) return YES;
+    return NO;
+}
+
+static void fd_harvest(id node, int depth, NSMutableArray *out);
+
+static void fd_harvest(id node, int depth, NSMutableArray *out)
+{
+    if (!node || depth > 7) return;
+    if ([node isKindOfClass:[NSArray class]]) {
+        NSArray *a = (NSArray *)node;
+        for (NSUInteger i = 0; i < [a count]; i++) {
+            id el = [a objectAtIndex:i];
+            if ([el isKindOfClass:[NSDictionary class]]) {
+                if (fd_fnum(el) != nil) { [out addObject:el]; continue; }
+            }
+            fd_harvest(el, depth + 1, out);
+        }
+    } else if ([node isKindOfClass:[NSDictionary class]]) {
+        NSArray *ks = [(NSDictionary *)node allKeys];
+        for (NSUInteger i = 0; i < [ks count]; i++) {
+            fd_harvest([(NSDictionary *)node objectForKey:[ks objectAtIndex:i]], depth + 1, out);
+        }
+    }
+}
+
+static void fd_capture_body(NSString *url, NSData *data)
+{
+    if (!data || [data length] == 0) return;
+    NSString *body = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    NSArray *dec = fd_decode(body);
+    if (!dec) return;
+    id root = [dec objectAtIndex:0];
+    NSMutableArray *found = [NSMutableArray array];
+    fd_harvest(root, 0, found);
+    if (![found count]) return;
+
+    NSMutableDictionary *q = fd_query(url);
+    NSString *apt = [fd_str([q objectForKey:@"airport"]) uppercaseString];
+    NSString *today = fd_ymd();
+    NSUserDefaults *def = [NSUserDefaults standardUserDefaults];
+    id raw = [def objectForKey:@"feeyo_cap_v35"];
+    NSMutableDictionary *pool = [raw isKindOfClass:[NSDictionary class]]
+        ? [NSMutableDictionary dictionaryWithDictionary:(NSDictionary *)raw]
+        : [NSMutableDictionary dictionary];
+    NSString *ckey = [NSString stringWithFormat:@"%@_%@", (apt ? apt : @"?"), today];
+    id entRaw = [pool objectForKey:ckey];
+    NSMutableArray *items = [entRaw isKindOfClass:[NSArray class]]
+        ? [NSMutableArray arrayWithArray:(NSArray *)entRaw]
+        : [NSMutableArray array];
+
+    NSMutableDictionary *have = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < [items count]; i++) {
+        NSString *f = fd_str([(NSDictionary *)[items objectAtIndex:i] objectForKey:@"fnum"]);
+        if (!f) f = fd_fnum([items objectAtIndex:i]);
+        if (f) [have setObject:@1 forKey:[f uppercaseString]];
+    }
+
+    double now = [[NSDate date] timeIntervalSince1970];
+    int added = 0;
+    for (NSUInteger i = 0; i < [found count]; i++) {
+        id it = [found objectAtIndex:i];
+        NSString *fn = fd_fnum(it);
+        if (!fn || [have objectForKey:fn]) continue;
+        NSString *ac = fd_str([it objectForKey:@"arrivalCode"]);
+        if (ac && apt && ![[ac uppercaseString] isEqualToString:apt]) continue;
+        double ts = [[it objectForKey:@"arrivalEstimateTimestamp"] doubleValue];
+        if (ts <= 0) ts = [[it objectForKey:@"arrivalPlanTimestamp"] doubleValue];
+        if (ts > 0 && ts < now - 600) continue;
+        NSDictionary *safe = fd_plist_safe(it);
+        if (!safe) continue;
+        [items addObject:safe];
+        [have setObject:@1 forKey:fn];
+        added++;
+    }
+    if (!added) return;
+    [pool setObject:items forKey:ckey];
+    [def setObject:pool forKey:@"feeyo_cap_v35"];
+    [def synchronize];
+    fd_log([NSString stringWithFormat:@"cap %@ found=%lu +%d total=%lu",
+            fd_url_path(url), (unsigned long)[found count], added, (unsigned long)[items count]]);
+}
+
 /* ---------- 主流程 ---------- */
 
 static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
@@ -518,7 +615,21 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
     }
 
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
-    __block BOOL retried = NO;
+    /* 用抓到的池子填充（不再自己发 screenList：签名推不出来） */
+    id capRaw = [def objectForKey:@"feeyo_cap_v35"];
+    if ([capRaw isKindOfClass:[NSDictionary class]]) {
+        id itemsRaw = [(NSDictionary *)capRaw objectForKey:poolKey];
+        if ([itemsRaw isKindOfClass:[NSArray class]]) {
+            NSArray *arr = (NSArray *)itemsRaw;
+            for (NSUInteger i = 0; i < [arr count]; i++) {
+                NSString *fn = fd_fnum([arr objectAtIndex:i]);
+                if (fn) [out setObject:[arr objectAtIndex:i] forKey:fn];
+            }
+            fd_log([NSString stringWithFormat:@"pool %lu 条", (unsigned long)[arr count]]);
+        }
+    }
+    if (![out count]) fd_log(@"池子为空：先在 App 里打开机场大屏页翻一下");
+    __block BOOL retried = YES;
 
     void (^emitNow)(int) = ^(int pages) {
         NSMutableArray *items = [NSMutableArray array];
@@ -585,7 +696,7 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
         emitNow(pages);
     };
 
-    fd_step_fetch(bp, apt, out, fd_start_cursor(), 0, 10, finish);
+    finish(0);
 }
 
 /* ---------- 拦截一：NSURLProtocol ---------- */
@@ -598,9 +709,11 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
 + (BOOL)canInitWithRequest:(NSURLRequest *)request
 {
     NSString *u = [[request URL] absoluteString];
-    if (!u || ![u containsString:@"/airport/inqueuev5"]) return NO;
+    if (!u) return NO;
     if ([NSURLProtocol propertyForKey:kMark inRequest:request]) return NO;
-    return YES;
+    if ([u containsString:@"/airport/inqueuev5"]) return YES;
+    if (fd_is_capture_url(u)) return YES;
+    return NO;
 }
 
 + (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request
@@ -628,6 +741,14 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
         dataTaskWithRequest:req
           completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
             if (e) { [self.client URLProtocol:self didFailWithError:e]; return; }
+            NSString *uc = [[orig URL] absoluteString];
+            if (fd_is_capture_url(uc)) {
+                fd_capture_body(uc, d);
+                [self.client URLProtocol:self didReceiveResponse:r cacheStoragePolicy:0];
+                if (d) [self.client URLProtocol:self didLoadData:d];
+                [self.client URLProtocolDidFinishLoading:self];
+                return;
+            }
             NSString *body = d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] : nil;
             NSString *u = [[orig URL] absoluteString];
             fd_process(body, u, ^(NSString *nb) {
@@ -662,6 +783,14 @@ static IMP gOrigDataTaskCompletion = NULL;
 static id fd_dataTaskWithRequestCompletion(id self, SEL _cmd, NSURLRequest *req, id handler)
 {
     NSString *u = [[req URL] absoluteString];
+    if (u && fd_is_capture_url(u) && ![req valueForHTTPHeaderField:kMark]) {
+        void (^h0)(NSData *, NSURLResponse *, NSError *) = handler;
+        void (^w0)(NSData *, NSURLResponse *, NSError *) = ^(NSData *d, NSURLResponse *r, NSError *e) {
+            if (d && !e) fd_capture_body(u, d);
+            if (h0) h0(d, r, e);
+        };
+        return ((id (*)(id, SEL, NSURLRequest *, id))gOrigDataTaskCompletion)(self, _cmd, req, w0);
+    }
     BOOL hit = (u && [u containsString:@"/airport/inqueuev5"]
                 && ![req valueForHTTPHeaderField:kMark]);
     if (!hit) {
@@ -1119,6 +1248,5 @@ __attribute__((constructor)) static void feeyo_init(void)
         fd_log(@"dylib loaded");
         [NSURLProtocol registerClass:[VZTQueueProtocol class]];
         fd_swizzle_session();
-        fd_install_got_hooks();
     }
 }
