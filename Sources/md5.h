@@ -1,1 +1,9 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=generator content="Uguu 2.0.0"><meta name=description content="Uguu is a simple-to-use free temporary file hosting service. It lets you share your photos, documents, music, videos and more with others online with no ads, account sign-up or tracking."><title>Uguu &middot; 404</title><link rel=stylesheet href=https://uguu.se/uguu.min.css><div class=container><div class=jumbotron><svg width=200 height=200 viewBox="0 0 6 6" xmlns=http://www.w3.org/2000/svg><path d="M3 5.5C1.619 5.5 0.5 4.381 0.5 3S1.619 0.5 3 0.5s2.5 1.119 2.5 2.5 -1.119 2.5 -2.5 2.5m0 -0.25a2.25 2.25 0 1 0 0 -4.5 2.25 2.25 0 0 0 0 4.5m-0.75 -1.125a0.125 0.125 0 1 1 -0.25 0 0.875 0.875 0 0 1 0.875 -0.875h0.255a0.875 0.875 0 0 1 0.875 0.875 0.125 0.125 0 1 1 -0.25 0 0.625 0.625 0 0 0 -0.625 -0.625H2.875A0.625 0.625 0 0 0 2.25 4.125M2.25 2.75a0.25 0.25 0 1 1 0 -0.5 0.25 0.25 0 0 1 0 0.5m1.5 0a0.25 0.25 0 1 1 0 -0.5 0.25 0.25 0 0 1 0 0.5"/></svg><h1>404 - NOT FOUND</h1><p class=lead><strong>File(s) expire after 3 hours.</strong></div></div>
+/* md5.h — 自带 MD5，避免依赖 CommonCrypto 的 CC_MD5 */
+#ifndef FD_MD5_H
+#define FD_MD5_H
+
+typedef unsigned long fd_size_t;
+
+void fd_md5_raw(const unsigned char *m, unsigned int len, unsigned char out[16]);
+
+#endif
