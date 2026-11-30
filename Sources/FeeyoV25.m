@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v32] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v33] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -590,10 +590,10 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
 
 /* ---------- 拦截一：NSURLProtocol ---------- */
 
-@interface FeeyoURLProtocol : NSURLProtocol
+@interface VZTQueueProtocol : NSURLProtocol
 @end
 
-@implementation FeeyoURLProtocol
+@implementation VZTQueueProtocol
 
 + (BOOL)canInitWithRequest:(NSURLRequest *)request
 {
@@ -1073,14 +1073,9 @@ static void fd_resolve_reals(void)
     g_real_barrier_f = (fd_t_async_f)dlsym(RTLD_DEFAULT, "dispatch_barrier_async_f");
 
     g_patch_n = 0;
-    if (g_real_async)     { g_patch_targets[g_patch_n] = (void *)g_real_async;     g_patch_repls[g_patch_n++] = (void *)fd_h_async; }
-    if (g_real_async_f)   { g_patch_targets[g_patch_n] = (void *)g_real_async_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_async_f; }
-    if (g_real_after)     { g_patch_targets[g_patch_n] = (void *)g_real_after;     g_patch_repls[g_patch_n++] = (void *)fd_h_after; }
-    if (g_real_after_f)   { g_patch_targets[g_patch_n] = (void *)g_real_after_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_after_f; }
-    if (g_real_group)     { g_patch_targets[g_patch_n] = (void *)g_real_group;     g_patch_repls[g_patch_n++] = (void *)fd_h_group; }
-    if (g_real_group_f)   { g_patch_targets[g_patch_n] = (void *)g_real_group_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_group_f; }
-    if (g_real_barrier)   { g_patch_targets[g_patch_n] = (void *)g_real_barrier;   g_patch_repls[g_patch_n++] = (void *)fd_h_barrier; }
-    if (g_real_barrier_f) { g_patch_targets[g_patch_n] = (void *)g_real_barrier_f; g_patch_repls[g_patch_n++] = (void *)fd_h_barrier_f; }
+    /* v33：不再改 dispatch 系列的 GOT（v32 崩溃栈里出现 fd_h_group，先排除自身影响） */
+    (void)fd_h_async; (void)fd_h_async_f; (void)fd_h_after; (void)fd_h_after_f;
+    (void)fd_h_group; (void)fd_h_group_f; (void)fd_h_barrier; (void)fd_h_barrier_f;
 
     r_imgcount  = (fd_t_imgcount)dlsym(RTLD_DEFAULT, "_dyld_image_count");
     r_imgname   = (fd_t_imgname)dlsym(RTLD_DEFAULT, "_dyld_get_image_name");
@@ -1122,7 +1117,7 @@ __attribute__((constructor)) static void feeyo_init(void)
 {
     @autoreleasepool {
         fd_log(@"dylib loaded");
-        [NSURLProtocol registerClass:[FeeyoURLProtocol class]];
+        [NSURLProtocol registerClass:[VZTQueueProtocol class]];
         fd_swizzle_session();
         fd_install_got_hooks();
     }
