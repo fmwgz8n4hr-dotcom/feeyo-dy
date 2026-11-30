@@ -4,7 +4,7 @@ set -uo pipefail
 mkdir -p build
 
 SRCS="${SRCS:-Sources/FeeyoV25.m Sources/md5.c}"
-OUT="${OUT:-build/FeeyoV29.dylib}"
+OUT="${OUT:-build/FeeyoV30.dylib}"
 COMMON="-target arm64-apple-ios14.0 -O2 -fobjc-arc -fblocks -Wno-objc-root-class -I Sources"
 
 try() {
