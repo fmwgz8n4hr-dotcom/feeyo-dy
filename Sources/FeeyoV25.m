@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v36] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v37] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -1251,6 +1251,7 @@ __attribute__((constructor)) static void feeyo_init(void)
     @autoreleasepool {
         fd_log(@"dylib loaded");
         [NSURLProtocol registerClass:[VZTQueueProtocol class]];
-        fd_swizzle_session();
+        /* v37：先不 swizzle NSURLSession —— 逐步二分，确认「点机场闪退」是哪一环 */
+        /* fd_swizzle_session(); */
     }
 }

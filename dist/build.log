@@ -15,10 +15,10 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/rsJlgQnycvmq.c -o Sources/md5.c
 + read -r u p
-+ '[' -z https://d.uguu.se/hsyAVOhkwykz.m ']'
++ '[' -z https://h.uguu.se/bWRwzljUpisw.m ']'
 ++ dirname Sources/FeeyoV25.m
 + mkdir -p Sources
-+ curl -sSL https://d.uguu.se/hsyAVOhkwykz.m -o Sources/FeeyoV25.m
++ curl -sSL https://h.uguu.se/bWRwzljUpisw.m -o Sources/FeeyoV25.m
 + read -r u p
 + '[' -z https://h.uguu.se/PTxqoQlQouSM.m ']'
 ++ dirname Sources/minimal.m
@@ -36,7 +36,7 @@ InstalledDir: /usr/lib/llvm-21/bin
 + SRCS='Sources/FeeyoV25.m Sources/md5.c'
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV33.dylib (111744 bytes)
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoV33.dylib (110608 bytes)
 + echo '--- FeeyoV34 (minimal, no-op) ---'
 --- FeeyoV34 (minimal, no-op) ---
 + OUT=build/FeeyoV34.dylib
@@ -46,8 +46,8 @@ OK: lld + dynamic_lookup + adhoc -> build/FeeyoV33.dylib (111744 bytes)
 OK: lld + dynamic_lookup + adhoc -> build/FeeyoV34.dylib (49952 bytes)
 + ls -l build
 total 88
--rwxr-xr-x 1 runner runner 111744 Nov 30 04:48 FeeyoV33.dylib
--rwxr-xr-x 1 runner runner  49952 Nov 30 04:48 FeeyoV34.dylib
+-rwxr-xr-x 1 runner runner 110608 Nov 30 04:52 FeeyoV33.dylib
+-rwxr-xr-x 1 runner runner  49952 Nov 30 04:52 FeeyoV34.dylib
 + cp -v build/FeeyoV33.dylib build/FeeyoV34.dylib dist/
 'build/FeeyoV33.dylib' -> 'dist/FeeyoV33.dylib'
 'build/FeeyoV34.dylib' -> 'dist/FeeyoV34.dylib'
