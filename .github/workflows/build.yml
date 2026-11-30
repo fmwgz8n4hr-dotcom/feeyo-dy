@@ -53,17 +53,10 @@ jobs:
           curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
           python3 ci/qx_make.py || echo 'QX MAKE FAILED'
 
-          echo '--- qx v33 ---'
-          python3 ci/qx_v33.py || echo 'QX V33 FAILED'
-
-          echo '--- qx v34 ---'
-          python3 ci/qx_v34.py || echo 'QX V34 FAILED'
-
-          echo '--- qx v35 ---'
-          python3 ci/qx_v35.py || echo 'QX V35 FAILED'
-
-          echo '--- qx v36 ---'
-          python3 ci/qx_v36.py || echo 'QX V36 FAILED'
+          for v in 33 34 35 36 37; do
+            echo "--- qx v$v ---"
+            python3 ci/qx_v$v.py || echo "QX V$v FAILED"
+          done
           ls -l qx || true
 
       - name: publish
