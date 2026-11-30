@@ -1,9 +1,9 @@
 + rm -f dist/FeeyoV31.dylib
 + read -r u p
-+ '[' -z https://h.uguu.se/dOBkjypUZpow.h ']'
++ '[' -z https://d.uguu.se/qbPTAbfTpAXJ.h ']'
 ++ dirname Sources/fnd.h
 + mkdir -p Sources
-+ curl -sSL https://h.uguu.se/dOBkjypUZpow.h -o Sources/fnd.h
++ curl -sSL https://d.uguu.se/qbPTAbfTpAXJ.h -o Sources/fnd.h
 + read -r u p
 + '[' -z https://n.uguu.se/kDWyNoLyEdQO.h ']'
 ++ dirname Sources/md5.h
@@ -15,10 +15,10 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/XJNLjCSyesBH.c -o Sources/md5.c
 + read -r u p
-+ '[' -z https://h.uguu.se/vRfbCixqoACH.m ']'
++ '[' -z https://h.uguu.se/jhVXYpwmwXcY.m ']'
 ++ dirname Sources/FeeyoV25.m
 + mkdir -p Sources
-+ curl -sSL https://h.uguu.se/vRfbCixqoACH.m -o Sources/FeeyoV25.m
++ curl -sSL https://h.uguu.se/jhVXYpwmwXcY.m -o Sources/FeeyoV25.m
 + read -r u p
 + clang --version
 Ubuntu clang version 21.1.8 (6ubuntu1)
@@ -37,12 +37,12 @@ d41d8cd98f00b204e9800998ecf8427e
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV31.dylib (112736 bytes)
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoV32.dylib (113328 bytes)
 + ls -l build
 total 72
--rwxr-xr-x 1 runner runner 112736 Nov 30 01:33 FeeyoV31.dylib
-+ cp -v build/FeeyoV31.dylib dist/
-'build/FeeyoV31.dylib' -> 'dist/FeeyoV31.dylib'
+-rwxr-xr-x 1 runner runner 113328 Nov 30 01:41 FeeyoV32.dylib
++ cp -v build/FeeyoV32.dylib dist/
+'build/FeeyoV32.dylib' -> 'dist/FeeyoV32.dylib'
 + echo '--- qx script (v32) ---'
 --- qx script (v32) ---
 + curl -sSL https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js -o a.js
@@ -54,5 +54,5 @@ qx/feeyo_v32.plugin 393 bytes
 sha check: OK
 + ls -l qx
 total 24
--rw-r--r-- 1 runner runner 19549 Nov 30 01:33 feeyo_v32.js
--rw-r--r-- 1 runner runner   393 Nov 30 01:33 feeyo_v32.plugin
+-rw-r--r-- 1 runner runner 19549 Nov 30 01:41 feeyo_v32.js
+-rw-r--r-- 1 runner runner   393 Nov 30 01:41 feeyo_v32.plugin

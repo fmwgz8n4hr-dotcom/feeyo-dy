@@ -432,6 +432,7 @@ extern void _Block_release(void *aBlock);
 
 extern void *dlopen(const char *path, int mode);
 extern void *dlsym(void *handle, const char *symbol);
+extern int dladdr(const void *addr, void *info);
 extern int dlclose(void *handle);
 #define RTLD_LAZY 0x1
 #define RTLD_NOW 0x2

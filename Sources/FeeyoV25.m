@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v31] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v32] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -836,8 +836,8 @@ static fd_t_group_f g_real_group_f = NULL;
 static fd_t_async g_real_barrier = NULL;
 static fd_t_async_f g_real_barrier_f = NULL;
 
-static void *g_patch_targets[8];
-static void *g_patch_repls[8];
+static void *g_patch_targets[24];
+static void *g_patch_repls[24];
 static int g_patch_n = 0;
 static int g_patch_hits = 0;
 
@@ -958,6 +958,109 @@ static void fd_image_added(const void *mh, intptr_t slide)
     fd_patch_image((const struct fd_mach_header_64 *)mh, slide);
 }
 
+/* ---------- v32：把我们的镜像从 dyld / ObjC 的枚举里藏起来 ----------
+ * 依据：用户手上那份 v18_profull.ipa（同样是砸壳+重签，但**没有任何注入**）不闪退；
+ * 而 v26..v31 每一版都闪退。差别只有一个 —— 我们多了一个 dyld 镜像。
+ * 会话记录里也写明对方的反注入是 `__dyld_get_image_name` / `__dyld_register_func_for_add_image`。
+ * 所以不再拦投递，改为让检测器「看不见我们」。
+ */
+
+struct fd_dl_info {
+    const char *dli_fname;
+    void *dli_fbase;
+    const char *dli_sname;
+    void *dli_saddr;
+};
+
+typedef uint32_t (*fd_t_imgcount)(void);
+typedef const char *(*fd_t_imgname)(uint32_t);
+typedef const void *(*fd_t_imghdr)(uint32_t);
+typedef intptr_t (*fd_t_imgslide)(uint32_t);
+typedef void (*fd_t_regadd)(void (*)(const void *, intptr_t));
+typedef const char **(*fd_t_objcnames)(uint32_t *);
+
+static fd_t_imgcount r_imgcount = NULL;
+static fd_t_imgname r_imgname = NULL;
+static fd_t_imghdr r_imghdr = NULL;
+static fd_t_imgslide r_imgslide = NULL;
+static fd_t_regadd r_regadd = NULL;
+static fd_t_objcnames r_objcnames = NULL;
+
+static int g_self_idx = -1;
+static const void *g_self_hdr = NULL;
+static const char *g_self_name = NULL;
+static void (*g_add_cb)(const void *, intptr_t) = NULL;
+
+static uint32_t fd_h_imgcount(void)
+{
+    uint32_t n = r_imgcount ? r_imgcount() : 0;
+    if (g_self_idx >= 0 && n > 0) n -= 1;
+    return n;
+}
+
+static uint32_t fd_map_idx(uint32_t i)
+{
+    if (g_self_idx >= 0 && (int)i >= g_self_idx) return i + 1;
+    return i;
+}
+
+static const char *fd_h_imgname(uint32_t i) { return r_imgname ? r_imgname(fd_map_idx(i)) : NULL; }
+static const void *fd_h_imghdr(uint32_t i) { return r_imghdr ? r_imghdr(fd_map_idx(i)) : NULL; }
+static intptr_t fd_h_imgslide(uint32_t i) { return r_imgslide ? r_imgslide(fd_map_idx(i)) : 0; }
+
+static BOOL fd_name_is_self(const char *p)
+{
+    if (!p) return NO;
+    if (g_self_name && strstr(p, g_self_name)) return YES;
+    return (strstr(p, "FeeyoV") != NULL) ? YES : NO;
+}
+
+static void fd_add_wrapper(const void *mh, intptr_t slide)
+{
+    if (g_self_hdr && mh == g_self_hdr) return;
+    if (g_add_cb) g_add_cb(mh, slide);
+}
+
+static void fd_h_regadd(void (*f)(const void *, intptr_t))
+{
+    if (!f) return;
+    g_add_cb = f;
+    if (r_regadd) r_regadd(fd_add_wrapper);
+}
+
+static const char **fd_h_objcnames(uint32_t *outCount)
+{
+    if (!r_objcnames) return NULL;
+    uint32_t n = 0;
+    const char **arr = r_objcnames(&n);
+    if (!arr || g_self_idx < 0) return arr;
+    uint32_t m = 0, i;
+    for (i = 0; i < n; i++) if (!fd_name_is_self(arr[i])) m++;
+    const char **out = (const char **)malloc(sizeof(char *) * (m ? m : 1));
+    if (!out) return arr;
+    uint32_t k = 0;
+    for (i = 0; i < n; i++) {
+        if (fd_name_is_self(arr[i])) continue;
+        out[k++] = arr[i];
+    }
+    if (outCount) *outCount = k;
+    return out;
+}
+
+static void fd_locate_self(void)
+{
+    struct fd_dl_info info;
+    memset(&info, 0, sizeof(info));
+    if (!dladdr((const void *)fd_h_imgcount, &info) || !info.dli_fbase) return;
+    g_self_hdr = info.dli_fbase;
+    g_self_name = info.dli_fname;
+    uint32_t n = r_imgcount ? r_imgcount() : 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const void *h = r_imghdr ? r_imghdr(i) : NULL;
+        if (h == g_self_hdr) { g_self_idx = (int)i; break; }
+    }
+}
+
 static void fd_resolve_reals(void)
 {
     g_real_async     = (fd_t_async)dlsym(RTLD_DEFAULT, "dispatch_async");
@@ -978,6 +1081,24 @@ static void fd_resolve_reals(void)
     if (g_real_group_f)   { g_patch_targets[g_patch_n] = (void *)g_real_group_f;   g_patch_repls[g_patch_n++] = (void *)fd_h_group_f; }
     if (g_real_barrier)   { g_patch_targets[g_patch_n] = (void *)g_real_barrier;   g_patch_repls[g_patch_n++] = (void *)fd_h_barrier; }
     if (g_real_barrier_f) { g_patch_targets[g_patch_n] = (void *)g_real_barrier_f; g_patch_repls[g_patch_n++] = (void *)fd_h_barrier_f; }
+
+    r_imgcount  = (fd_t_imgcount)dlsym(RTLD_DEFAULT, "_dyld_image_count");
+    r_imgname   = (fd_t_imgname)dlsym(RTLD_DEFAULT, "_dyld_get_image_name");
+    r_imghdr    = (fd_t_imghdr)dlsym(RTLD_DEFAULT, "_dyld_get_image_header");
+    r_imgslide  = (fd_t_imgslide)dlsym(RTLD_DEFAULT, "_dyld_get_image_vmaddr_slide");
+    r_regadd    = (fd_t_regadd)dlsym(RTLD_DEFAULT, "_dyld_register_func_for_add_image");
+    r_objcnames = (fd_t_objcnames)dlsym(RTLD_DEFAULT, "objc_copyImageNames");
+
+    fd_locate_self();
+
+    if (r_imgcount) { g_patch_targets[g_patch_n] = (void *)r_imgcount; g_patch_repls[g_patch_n++] = (void *)fd_h_imgcount; }
+    if (r_imgname)  { g_patch_targets[g_patch_n] = (void *)r_imgname;  g_patch_repls[g_patch_n++] = (void *)fd_h_imgname; }
+    if (r_imghdr)   { g_patch_targets[g_patch_n] = (void *)r_imghdr;   g_patch_repls[g_patch_n++] = (void *)fd_h_imghdr; }
+    if (r_imgslide) { g_patch_targets[g_patch_n] = (void *)r_imgslide; g_patch_repls[g_patch_n++] = (void *)fd_h_imgslide; }
+    if (r_regadd)   { g_patch_targets[g_patch_n] = (void *)r_regadd;   g_patch_repls[g_patch_n++] = (void *)fd_h_regadd; }
+    if (r_objcnames){ g_patch_targets[g_patch_n] = (void *)r_objcnames; g_patch_repls[g_patch_n++] = (void *)fd_h_objcnames; }
+
+    fd_log([NSString stringWithFormat:@"自身镜像: idx=%d hdr=%p name=%s", g_self_idx, g_self_hdr, g_self_name ? g_self_name : "(null)"]);
 }
 
 static void fd_install_got_hooks(void)
