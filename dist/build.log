@@ -1,24 +1,24 @@
-+ rm -f dist/FeeyoV26.dylib
++ rm -f dist/FeeyoV27.dylib
 + read -r u p
-+ '[' -z https://n.uguu.se/UioZWNYRxJnK.h ']'
++ '[' -z https://d.uguu.se/sBehgjvWsCjA.h ']'
 ++ dirname Sources/fnd.h
 + mkdir -p Sources
-+ curl -sSL https://n.uguu.se/UioZWNYRxJnK.h -o Sources/fnd.h
++ curl -sSL https://d.uguu.se/sBehgjvWsCjA.h -o Sources/fnd.h
 + read -r u p
-+ '[' -z https://d.uguu.se/KRacLwyLkmHZ.h ']'
++ '[' -z https://n.uguu.se/kDWyNoLyEdQO.h ']'
 ++ dirname Sources/md5.h
 + mkdir -p Sources
-+ curl -sSL https://d.uguu.se/KRacLwyLkmHZ.h -o Sources/md5.h
++ curl -sSL https://n.uguu.se/kDWyNoLyEdQO.h -o Sources/md5.h
 + read -r u p
-+ '[' -z https://h.uguu.se/xGLRNlKTXfxC.c ']'
++ '[' -z https://h.uguu.se/XJNLjCSyesBH.c ']'
 ++ dirname Sources/md5.c
 + mkdir -p Sources
-+ curl -sSL https://h.uguu.se/xGLRNlKTXfxC.c -o Sources/md5.c
++ curl -sSL https://h.uguu.se/XJNLjCSyesBH.c -o Sources/md5.c
 + read -r u p
-+ '[' -z https://n.uguu.se/DafxXnPqjTZL.m ']'
++ '[' -z https://d.uguu.se/ksgiCbRFVRRO.m ']'
 ++ dirname Sources/FeeyoV25.m
 + mkdir -p Sources
-+ curl -sSL https://n.uguu.se/DafxXnPqjTZL.m -o Sources/FeeyoV25.m
++ curl -sSL https://d.uguu.se/ksgiCbRFVRRO.m -o Sources/FeeyoV25.m
 + read -r u p
 + clang --version
 Ubuntu clang version 21.1.8 (6ubuntu1)
@@ -26,8 +26,8 @@ Target: x86_64-pc-linux-gnu
 Thread model: posix
 InstalledDir: /usr/lib/llvm-21/bin
 + sha256sum Sources/FeeyoV25.m Sources/fnd.h Sources/md5.c Sources/md5.h Sources/probe.m
-d0cde70ca528676635cba3b2626c1a4af4664e554846b92bacf475826c44099d  Sources/FeeyoV25.m
-a0550c94212c0f651d4258038be3604ba320656da5f2997a1b774429e2cae848  Sources/fnd.h
+ad1fa99213bbb9e2dfc6382649fb1347371c347b203f6056ef7ac487cbe13067  Sources/FeeyoV25.m
+82c000fde8f32e7e1c1a04cf75e9392948048ca4f273ccf4dbb5ed42b408a5fe  Sources/fnd.h
 25d28353222c359194348a3a67b243d583d55b77982bc01bb461535b858a6489  Sources/md5.c
 7fb0dc82c58f0248487eed40d62941b7c1e261965101e256eef217464bd369e1  Sources/md5.h
 449bc62b8f73cac3fb6b1eb328291d4ac108768dfc501c535cbb3681a619f866  Sources/probe.m
@@ -42,15 +42,228 @@ d41d8cd98f00b204e9800998ecf8427e
 + echo '--- syntax check ---'
 --- syntax check ---
 + clang -target arm64-apple-ios14.0 -fsyntax-only -fobjc-arc -fblocks -Wno-objc-root-class -I Sources Sources/FeeyoV25.m
+Sources/FeeyoV25.m:805:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:805:31: note: use __bridge to convert directly (no change in ownership)
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:805:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:813:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:813:31: note: use __bridge to convert directly (no change in ownership)
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:813:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:821:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:821:31: note: use __bridge to convert directly (no change in ownership)
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:821:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:829:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:829:31: note: use __bridge to convert directly (no change in ownership)
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:829:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+4 errors generated.
++ true
 + echo '--- full build ---'
 --- full build ---
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-OK: lld + dynamic_lookup + adhoc -> build/FeeyoV27.dylib (113232 bytes)
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:805:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:813:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:813:31: note: use __bridge to convert directly (no change in ownership)
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:813:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:821:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:821:31: note: use __bridge to convert directly (no change in ownership)
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:821:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:829:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:829:31: note: use __bridge to convert directly (no change in ownership)
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:829:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+4 errors generated.
+FAIL: lld + dynamic_lookup + adhoc
+--- try: lld + dynamic_lookup
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:805:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:813:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:813:31: note: use __bridge to convert directly (no change in ownership)
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:813:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:821:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:821:31: note: use __bridge to convert directly (no change in ownership)
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:821:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:829:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:829:31: note: use __bridge to convert directly (no change in ownership)
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:829:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+4 errors generated.
+FAIL: lld + dynamic_lookup
+--- try: system ld + dynamic_lookup
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:805:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:813:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:813:31: note: use __bridge to convert directly (no change in ownership)
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:813:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:821:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:821:31: note: use __bridge to convert directly (no change in ownership)
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:821:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:829:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:829:31: note: use __bridge to convert directly (no change in ownership)
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:829:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+4 errors generated.
+FAIL: system ld + dynamic_lookup
+--- try: plain dynamiclib
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:805:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  805 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:813:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:813:31: note: use __bridge to convert directly (no change in ownership)
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:813:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  813 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:821:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:821:31: note: use __bridge to convert directly (no change in ownership)
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:821:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  821 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+Sources/FeeyoV25.m:829:30: error: cast of Objective-C pointer type 'id' to C pointer type 'const void *' requires a bridged cast
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                              ^~~~~~~~~~~~~~~~~
+Sources/FeeyoV25.m:829:31: note: use __bridge to convert directly (no change in ownership)
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge 
+Sources/FeeyoV25.m:829:31: note: use __bridge_retained to make an ARC object available as a +1 'const void *'
+  829 |     void *copy = _Block_copy((const void *)blk);
+      |                               ^
+      |                               __bridge_retained 
+4 errors generated.
+FAIL: plain dynamiclib
+ALL BUILD STRATEGIES FAILED
++ true
 + ls -l build
-total 72
--rwxr-xr-x 1 runner runner 113232 Nov 30 00:22 FeeyoV27.dylib
-+ file build/FeeyoV27.dylib
-build/FeeyoV27.dylib: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
-+ cp -v build/FeeyoV27.dylib dist/
-'build/FeeyoV27.dylib' -> 'dist/FeeyoV27.dylib'
+total 0
++ file 'build/*.dylib'
+build/*.dylib: cannot open `build/*.dylib' (No such file or directory)
++ cp -v 'build/*.dylib' dist/
++ true

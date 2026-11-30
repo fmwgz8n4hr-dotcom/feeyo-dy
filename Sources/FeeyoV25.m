@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v27] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v28] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -707,11 +707,13 @@ static void fd_swizzle_session(void)
 
 
 /* ---------- 反自毁：拦下「野指针 block」的投递 ----------
- * 崩溃证据（2026-11-30 08:14:04，iOS 18.6，LCSign 签名包）：
- *   com.apple.root.default-qos → _dispatch_client_callout → pc=0xb5a15000（未映射）
- *   termination: CODESIGNING / Invalid Page
- * 即：有人在全局队列上投递了一个 invoke 指针是垃圾值的 block。
- * 合法 block 的 invoke 一定落在某个已加载镜像的 __TEXT 里，据此判定并丢弃。
+ * 崩溃证据 1（v26，08:14:04）：com.apple.root.default-qos → _dispatch_client_callout → pc=0xb5a15000
+ *   地址不在任何映射区；termination CODESIGNING / Invalid Page → 有人投递了 invoke 是垃圾值的 block。
+ * 崩溃证据 2（v27，08:28:03）：主线程栈溢出（far 落在 STACK GUARD）。
+ *   栈是 fd_block_ok ← fd_h_dispatch_async ← fd_h_dispatch_async … 无限递归：
+ *   dlsym 取「原函数」拿回来的还是被 interpose 的自己。
+ *
+ * v28 的做法：只 interpose block 版接口，转调**未拦截的 _f 版**，完全不需要「原函数地址」。
  */
 
 struct fd_mach_header_64 {
@@ -742,10 +744,11 @@ static void fd_refresh_code_ranges(void)
         intptr_t slide = _dyld_get_image_vmaddr_slide(i);
         const unsigned char *base = (const unsigned char *)mh;
         uint32_t off = sizeof(struct fd_mach_header_64);
-        for (uint32_t k = 0; k < mh->ncmds && off + sizeof(struct fd_segment_command_64) <= mh->sizeofcmds + 32; k++) {
+        for (uint32_t k = 0; k < mh->ncmds; k++) {
             const struct fd_segment_command_64 *sc = (const struct fd_segment_command_64 *)(base + off);
             if (sc->cmdsize < sizeof(struct fd_segment_command_64)) break;
-            if (sc->cmd == 0x19 && sc->segname[0] == '_' && sc->segname[1] == '_'
+            if (sc->cmd == 0x19
+                && sc->segname[0] == '_' && sc->segname[1] == '_'
                 && sc->segname[2] == 'T' && sc->segname[3] == 'E'
                 && sc->segname[4] == 'X' && sc->segname[5] == 'T') {
                 if (g_nrange < FD_MAX_RANGES) {
@@ -770,16 +773,8 @@ static BOOL fd_ptr_in_code(uintptr_t p)
     return NO;
 }
 
-static BOOL fd_work_ptr_ok(void *fn)
-{
-    if (!fn) return NO;
-    if (_dyld_image_count() != g_seen_images) fd_refresh_code_ranges();
-    if (fd_ptr_in_code((uintptr_t)fn)) return YES;
-    fd_refresh_code_ranges();
-    return fd_ptr_in_code((uintptr_t)fn);
-}
-
-static BOOL fd_block_ok(id blk)
+/* 合法 block 的 invoke 一定落在某个已加载镜像的 __TEXT 里 */
+static BOOL fd_block_ok(id blk, const char *who)
 {
     if (!blk) return NO;
     if (_dyld_image_count() != g_seen_images) fd_refresh_code_ranges();
@@ -789,97 +784,51 @@ static BOOL fd_block_ok(id blk)
     fd_refresh_code_ranges();
     invoke = *(uintptr_t *)(b + 16);
     if (fd_ptr_in_code(invoke)) return YES;
-    fd_log([NSString stringWithFormat:@"拦下野指针 block：invoke=%p（已丢弃，防自毁）", (void *)invoke]);
+    fd_log([NSString stringWithFormat:@"拦下野指针 block（%s）：invoke=%p 不在任何镜像内，已丢弃",
+            who, (void *)invoke]);
     return NO;
 }
 
-/* 取 libdispatch 真实函数（指定 handle 拿，绕过 interpose 自身） */
-static void *g_libdispatch = NULL;
-static void *fd_real_sym(const char *name)
+/* 转发用的调用器：跑完把 copy 出来的 block 释放掉 */
+static void fd_call_and_release(void *ctxt)
 {
-    if (!g_libdispatch) {
-        static const char *paths[] = {"/usr/lib/libdispatch.dylib",
-                                      "/usr/lib/system/libdispatch.dylib",
-                                      "/usr/lib/libSystem.B.dylib"};
-        for (int i = 0; i < 3 && !g_libdispatch; i++) {
-            g_libdispatch = dlopen(paths[i], RTLD_LAZY);
-        }
-    }
-    return g_libdispatch ? dlsym(g_libdispatch, name) : NULL;
+    if (!ctxt) return;
+    uintptr_t invoke = *(uintptr_t *)((uintptr_t)ctxt + 16);
+    if (invoke) ((void (*)(void *))invoke)(ctxt);
+    _Block_release(ctxt);
 }
 
-typedef void (*fd_async_blk_fn)(void *, id);
-typedef void (*fd_async_f_fn)(void *, void *, void *);
-typedef void (*fd_after_blk_fn)(dispatch_time_t, void *, id);
-typedef void (*fd_after_f_fn)(dispatch_time_t, void *, void *, void *);
-typedef void (*fd_group_blk_fn)(void *, void *, id);
-typedef void (*fd_group_f_fn)(void *, void *, void *, void *);
-
-static fd_async_blk_fn g_da = NULL;
-static fd_async_f_fn g_daf = NULL;
-static fd_after_blk_fn g_dat = NULL;
-static fd_after_f_fn g_datf = NULL;
-static fd_group_blk_fn g_dga = NULL;
-static fd_group_f_fn g_dgaf = NULL;
-static fd_async_blk_fn g_dba = NULL;
-static fd_async_f_fn g_dbaf = NULL;
-
-#define FD_RESOLVE(slot, name) do { if (!slot) slot = (typeof(slot))fd_real_sym(name); if (!slot) return; } while (0)
-
+/* 只拦 block 版；转调未拦截的 _f 版（不需要「原函数地址」，也就不会递归） */
 static void fd_h_dispatch_async(void *q, id blk)
 {
-    FD_RESOLVE(g_da, "dispatch_async");
-    if (!fd_block_ok(blk)) return;
-    g_da(q, blk);
+    if (!fd_block_ok(blk, "dispatch_async")) return;
+    void *copy = _Block_copy((const void *)blk);
+    if (!copy) return;
+    dispatch_async_f(q, copy, fd_call_and_release);
 }
 
-static void fd_h_dispatch_async_f(void *q, void *ctx, void *work)
+static void fd_h_dispatch_after(dispatch_time_t when, void *q, id blk)
 {
-    FD_RESOLVE(g_daf, "dispatch_async_f");
-    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_async_f"); return; }
-    g_daf(q, ctx, work);
-}
-
-static void fd_h_dispatch_after(dispatch_time_t w, void *q, id blk)
-{
-    FD_RESOLVE(g_dat, "dispatch_after");
-    if (!fd_block_ok(blk)) return;
-    g_dat(w, q, blk);
-}
-
-static void fd_h_dispatch_after_f(dispatch_time_t w, void *q, void *ctx, void *work)
-{
-    FD_RESOLVE(g_datf, "dispatch_after_f");
-    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_after_f"); return; }
-    g_datf(w, q, ctx, work);
+    if (!fd_block_ok(blk, "dispatch_after")) return;
+    void *copy = _Block_copy((const void *)blk);
+    if (!copy) return;
+    dispatch_after_f(when, q, copy, fd_call_and_release);
 }
 
 static void fd_h_group_async(void *g, void *q, id blk)
 {
-    FD_RESOLVE(g_dga, "dispatch_group_async");
-    if (!fd_block_ok(blk)) return;
-    g_dga(g, q, blk);
-}
-
-static void fd_h_group_async_f(void *g, void *q, void *ctx, void *work)
-{
-    FD_RESOLVE(g_dgaf, "dispatch_group_async_f");
-    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_group_async_f"); return; }
-    g_dgaf(g, q, ctx, work);
+    if (!fd_block_ok(blk, "dispatch_group_async")) return;
+    void *copy = _Block_copy((const void *)blk);
+    if (!copy) return;
+    dispatch_group_async_f(g, q, copy, fd_call_and_release);
 }
 
 static void fd_h_barrier_async(void *q, id blk)
 {
-    FD_RESOLVE(g_dba, "dispatch_barrier_async");
-    if (!fd_block_ok(blk)) return;
-    g_dba(q, blk);
-}
-
-static void fd_h_barrier_async_f(void *q, void *ctx, void *work)
-{
-    FD_RESOLVE(g_dbaf, "dispatch_barrier_async_f");
-    if (!fd_work_ptr_ok(work)) { fd_log(@"拦下野指针函数投递：dispatch_barrier_async_f"); return; }
-    g_dbaf(q, ctx, work);
+    if (!fd_block_ok(blk, "dispatch_barrier_async")) return;
+    void *copy = _Block_copy((const void *)blk);
+    if (!copy) return;
+    dispatch_barrier_async_f(q, copy, fd_call_and_release);
 }
 
 #define FD_INTERPOSE(repl, orig) \
@@ -887,13 +836,9 @@ static void fd_h_barrier_async_f(void *q, void *ctx, void *work)
     fd_ip_##orig __attribute__((section("__DATA,__interpose"))) = { (const void *)(repl), (const void *)(orig) }
 
 FD_INTERPOSE(fd_h_dispatch_async, dispatch_async);
-FD_INTERPOSE(fd_h_dispatch_async_f, dispatch_async_f);
 FD_INTERPOSE(fd_h_dispatch_after, dispatch_after);
-FD_INTERPOSE(fd_h_dispatch_after_f, dispatch_after_f);
 FD_INTERPOSE(fd_h_group_async, dispatch_group_async);
-FD_INTERPOSE(fd_h_group_async_f, dispatch_group_async_f);
 FD_INTERPOSE(fd_h_barrier_async, dispatch_barrier_async);
-FD_INTERPOSE(fd_h_barrier_async_f, dispatch_barrier_async_f);
 
 /* ---------- 入口 ---------- */
 
