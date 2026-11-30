@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v37] %@", s ?: @"(nil)");
+    NSLog(@"[feeyo v38] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -1250,8 +1250,8 @@ __attribute__((constructor)) static void feeyo_init(void)
 {
     @autoreleasepool {
         fd_log(@"dylib loaded");
-        [NSURLProtocol registerClass:[VZTQueueProtocol class]];
-        /* v37：先不 swizzle NSURLSession —— 逐步二分，确认「点机场闪退」是哪一环 */
+        /* v38：类照旧存在，但**不注册**。二分：确认是不是 registerClass 这一下触发的 */
+        /* [NSURLProtocol registerClass:[VZTQueueProtocol class]]; */
         /* fd_swizzle_session(); */
     }
 }
