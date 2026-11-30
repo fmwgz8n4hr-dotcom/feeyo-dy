@@ -26,18 +26,15 @@ jobs:
           done < ci/urls.txt
           (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) >/dev/null 2>&1 || true
           clang --version || true
-          bash build.sh || true
+
+          echo '--- FeeyoV33 (full) ---'
+          OUT=build/FeeyoV33.dylib SRCS="Sources/FeeyoV25.m Sources/md5.c" bash build.sh || true
+
+          echo '--- FeeyoV34 (minimal, no-op) ---'
+          OUT=build/FeeyoV34.dylib SRCS="Sources/minimal.m" bash build.sh || true
+
           ls -l build || true
           cp -v build/*.dylib dist/ 2>/dev/null || true
-
-          curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
-          python3 ci/qx_make.py || echo 'QX MAKE FAILED'
-          for v in 33 34 35 36 37; do python3 ci/qx_v$v.py || echo "QX V$v FAILED"; done
-          python3 ci/qx_v37fix.py || echo 'QX V37FIX FAILED'
-          python3 ci/qx_v38.py || echo 'QX V38 FAILED'
-          python3 ci/qx_v39.py || echo 'QX V39 FAILED'
-          python3 ci/qx_v40.py || echo 'QX V40 FAILED'
-          ls -l qx || true
 
       - name: publish
         run: |
@@ -45,6 +42,5 @@ jobs:
           git config user.name ci
           git config user.email ci@users.noreply.github.com
           git add -f Sources dist || true
-          [ -d qx ] && git add -f qx
           git commit -m "ci: build output [skip ci]" || true
           git push origin HEAD:main || true
