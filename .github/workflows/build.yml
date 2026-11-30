@@ -18,31 +18,26 @@ jobs:
           set -x
           mkdir -p dist Sources qx
           exec > >(tee dist/build.log) 2>&1
-          rm -f dist/*.dylib
           while read -r u p; do
             [ -z "$u" ] && continue
             mkdir -p "$(dirname "$p")"
             curl -sSL "$u" -o "$p" || true
           done < ci/urls.txt
-          (command -v ld64.lld || (sudo apt-get update -qq && sudo apt-get install -y lld)) >/dev/null 2>&1 || true
 
-          echo '--- full (v38 logic) ---'
-          OUT=build/FeeyoFull.dylib SRCS="Sources/FeeyoV25.m Sources/md5.c" bash build.sh || true
-
-          echo '--- minimal (no class) ---'
-          OUT=build/FeeyoMin.dylib SRCS="Sources/minimal.m" bash build.sh || true
-
-          echo '--- minimal + 1 empty class (v39) ---'
-          OUT=build/FeeyoV39.dylib SRCS="Sources/minimal2.m" bash build.sh || true
-
-          ls -l build || true
-          cp -v build/*.dylib dist/ 2>/dev/null || true
+          curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
+          python3 ci/qx_make.py || echo 'QX MAKE FAILED'
+          for v in 33 34 35 36 37; do python3 ci/qx_v$v.py || echo "QX V$v FAILED"; done
+          python3 ci/qx_v37fix.py || echo 'QX V37FIX FAILED'
+          python3 ci/qx_v38.py || echo 'QX V38 FAILED'
+          python3 ci/qx_v39.py || echo 'QX V39 FAILED'
+          python3 ci/qx_v40.py || echo 'QX V40 FAILED'
+          python3 ci/qx_v41.py || echo 'QX V41 FAILED'
+          ls -l qx || true
 
       - name: publish
         run: |
-          ls -l dist || true
           git config user.name ci
           git config user.email ci@users.noreply.github.com
-          git add -f Sources dist || true
-          git commit -m "ci: build output [skip ci]" || true
+          [ -d qx ] && git add -f qx
+          git commit -m "ci: qx build [skip ci]" || true
           git push origin HEAD:main || true
