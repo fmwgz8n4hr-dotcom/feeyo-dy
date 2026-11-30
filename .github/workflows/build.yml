@@ -57,6 +57,12 @@ jobs:
             echo "--- qx v$v ---"
             python3 ci/qx_v$v.py || echo "QX V$v FAILED"
           done
+
+          echo '--- qx v37 fix ---'
+          python3 ci/qx_v37fix.py || echo 'QX V37FIX FAILED'
+          node --version || true
+          python3 -c "import pathlib;s=pathlib.Path('qx/feeyo_v37.js').read_text();import sys;sys.exit(0 if ('var mk in' not in s and 'var out = {}, seen' in s) else 1)" \
+            && echo 'v37 sanity OK' || echo 'v37 SANITY FAILED'
           ls -l qx || true
 
       - name: publish
