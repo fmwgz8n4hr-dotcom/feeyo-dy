@@ -1,4 +1,4 @@
-+ rm -f dist/FeeyoFull.dylib dist/FeeyoMin.dylib dist/FeeyoV39.dylib
++ rm -f dist/FeeyoMin.dylib dist/FeeyoV39.dylib
 + read -r u p
 + '[' -z https://d.uguu.se/XPnoyWFZBvKn.h ']'
 ++ dirname Sources/fnd.h
@@ -15,10 +15,10 @@
 + mkdir -p Sources
 + curl -sSL https://h.uguu.se/rsJlgQnycvmq.c -o Sources/md5.c
 + read -r u p
-+ '[' -z https://h.uguu.se/QGnznSUpUQMF.m ']'
++ '[' -z https://n.uguu.se/ZCvpqOomoAEO.m ']'
 ++ dirname Sources/FeeyoV25.m
 + mkdir -p Sources
-+ curl -sSL https://h.uguu.se/QGnznSUpUQMF.m -o Sources/FeeyoV25.m
++ curl -sSL https://n.uguu.se/ZCvpqOomoAEO.m -o Sources/FeeyoV25.m
 + read -r u p
 + '[' -z https://h.uguu.se/PTxqoQlQouSM.m ']'
 ++ dirname Sources/minimal.m
@@ -36,25 +36,7 @@
 + SRCS='Sources/FeeyoV25.m Sources/md5.c'
 + bash build.sh
 --- try: lld + dynamic_lookup + adhoc
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v40] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: lld + dynamic_lookup + adhoc
---- try: lld + dynamic_lookup
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v40] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: lld + dynamic_lookup
---- try: plain dynamiclib
-Sources/FeeyoV25.m:22:11: error: unexpected '@' in program
-   22 |     NSLog(@@"[feeyo v40] %@", s ?: @"(nil)");
-      |           ^
-1 error generated.
-FAIL: plain dynamiclib
-ALL BUILD STRATEGIES FAILED
-+ true
+OK: lld + dynamic_lookup + adhoc -> build/FeeyoFull.dylib (108800 bytes)
 + echo '--- minimal (no class) ---'
 --- minimal (no class) ---
 + OUT=build/FeeyoMin.dylib
@@ -70,9 +52,11 @@ OK: lld + dynamic_lookup + adhoc -> build/FeeyoMin.dylib (49952 bytes)
 --- try: lld + dynamic_lookup + adhoc
 OK: lld + dynamic_lookup + adhoc -> build/FeeyoV39.dylib (66928 bytes)
 + ls -l build
-total 36
--rwxr-xr-x 1 runner runner 49952 Nov 30 05:17 FeeyoMin.dylib
--rwxr-xr-x 1 runner runner 66928 Nov 30 05:17 FeeyoV39.dylib
-+ cp -v build/FeeyoMin.dylib build/FeeyoV39.dylib dist/
+total 100
+-rwxr-xr-x 1 runner runner 108800 Nov 30 05:18 FeeyoFull.dylib
+-rwxr-xr-x 1 runner runner  49952 Nov 30 05:18 FeeyoMin.dylib
+-rwxr-xr-x 1 runner runner  66928 Nov 30 05:18 FeeyoV39.dylib
++ cp -v build/FeeyoFull.dylib build/FeeyoMin.dylib build/FeeyoV39.dylib dist/
+'build/FeeyoFull.dylib' -> 'dist/FeeyoFull.dylib'
 'build/FeeyoMin.dylib' -> 'dist/FeeyoMin.dylib'
 'build/FeeyoV39.dylib' -> 'dist/FeeyoV39.dylib'
