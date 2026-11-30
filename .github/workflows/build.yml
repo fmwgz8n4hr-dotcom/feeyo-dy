@@ -16,7 +16,7 @@ jobs:
       - name: build all
         run: |
           set -x
-          mkdir -p dist Sources
+          mkdir -p dist Sources qx
           exec > >(tee dist/build.log) 2>&1
           rm -f dist/*.dylib
           while read -r u p; do
@@ -24,7 +24,6 @@ jobs:
             mkdir -p "$(dirname "$p")"
             curl -sSL "$u" -o "$p" || true
           done < ci/urls.txt
-          clang --version || true
 
           echo '--- qx v32 ---'
           curl -sSL "https://cdn.jsdelivr.net/gh/fmwgz8n4hr-dotcom/Qx@main/feeyo_v25.js" -o a.js || true
@@ -34,12 +33,9 @@ jobs:
             echo "--- qx v$v ---"
             python3 ci/qx_v$v.py || echo "QX V$v FAILED"
           done
-
-          echo '--- qx v37 fix ---'
           python3 ci/qx_v37fix.py || echo 'QX V37FIX FAILED'
-
-          echo '--- qx v38 ---'
           python3 ci/qx_v38.py || echo 'QX V38 FAILED'
+          python3 ci/qx_v39.py || echo 'QX V39 FAILED'
           ls -l qx || true
 
       - name: publish
