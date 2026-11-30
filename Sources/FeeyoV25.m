@@ -19,7 +19,7 @@ static const double kPoolTTL = 150000.0;
 
 static void fd_log(NSString *s)
 {
-    NSLog(@"[feeyo v38] %@", s ?: @"(nil)");
+    NSLog(@@"[feeyo v40] %@", s ?: @"(nil)");
 }
 
 /* ---------- 基础工具 ---------- */
@@ -492,6 +492,53 @@ static void fd_harvest(id node, int depth, NSMutableArray *out)
     }
 }
 
+static void fd_capture_obj(NSString *url, id root)
+{
+    NSMutableArray *found = [NSMutableArray array];
+    fd_harvest(root, 0, found);
+    if (![found count]) return;
+    NSMutableDictionary *q = fd_query(url);
+    NSString *apt = [fd_str([q objectForKey:@"airport"]) uppercaseString];
+    NSString *today = fd_ymd();
+    NSUserDefaults *def = [NSUserDefaults standardUserDefaults];
+    id raw = [def objectForKey:@"feeyo_cap_v35"];
+    NSMutableDictionary *pool = [raw isKindOfClass:[NSDictionary class]]
+        ? [NSMutableDictionary dictionaryWithDictionary:(NSDictionary *)raw]
+        : [NSMutableDictionary dictionary];
+    NSString *ckey = [NSString stringWithFormat:@"%@_%@", (apt ? apt : @"?"), today];
+    id entRaw = [pool objectForKey:ckey];
+    NSMutableArray *items = [entRaw isKindOfClass:[NSArray class]]
+        ? [NSMutableArray arrayWithArray:(NSArray *)entRaw] : [NSMutableArray array];
+    NSMutableDictionary *have = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < [items count]; i++) {
+        NSString *f = fd_fnum([items objectAtIndex:i]);
+        if (f) [have setObject:@1 forKey:f];
+    }
+    double now = [[NSDate date] timeIntervalSince1970];
+    int added = 0;
+    for (NSUInteger i = 0; i < [found count]; i++) {
+        id it = [found objectAtIndex:i];
+        NSString *fn = fd_fnum(it);
+        if (!fn || [have objectForKey:fn]) continue;
+        NSString *ac = fd_str([it objectForKey:@"arrivalCode"]);
+        if (ac && apt && ![[ac uppercaseString] isEqualToString:apt]) continue;
+        double ts = [[it objectForKey:@"arrivalEstimateTimestamp"] doubleValue];
+        if (ts <= 0) ts = [[it objectForKey:@"arrivalPlanTimestamp"] doubleValue];
+        if (ts > 0 && ts < now - 600) continue;
+        NSDictionary *safe = fd_plist_safe(it);
+        if (!safe) continue;
+        [items addObject:safe];
+        [have setObject:@1 forKey:fn];
+        added++;
+    }
+    if (!added) return;
+    [pool setObject:items forKey:ckey];
+    [def setObject:pool forKey:@"feeyo_cap_v35"];
+    [def synchronize];
+    fd_log([NSString stringWithFormat:@"cap %@ found=%lu +%d total=%lu",
+            fd_url_path(url), (unsigned long)[found count], added, (unsigned long)[items count]]);
+}
+
 static void fd_capture_body(NSString *url, NSData *data)
 {
     if (!data || [data length] == 0) return;
@@ -698,87 +745,6 @@ static void fd_process(NSString *body, NSString *url, void (^done)(NSString *))
 
     finish(0);
 }
-
-/* ---------- 拦截一：NSURLProtocol ---------- */
-
-@interface VZTQueueProtocol : NSURLProtocol
-@end
-
-@implementation VZTQueueProtocol
-
-+ (BOOL)canInitWithRequest:(NSURLRequest *)request
-{
-    NSString *u = [[request URL] absoluteString];
-    if (!u) return NO;
-    if ([NSURLProtocol propertyForKey:kMark inRequest:request]) return NO;
-    if ([u containsString:@"/airport/inqueuev5"]) return YES;
-    NSString *m0 = [request HTTPMethod];
-    BOOL isGet = (!m0 || [m0 isEqualToString:@"GET"] || [m0 isEqualToString:@"get"]);
-    if (isGet && fd_is_capture_url(u)) return YES;
-    return NO;
-}
-
-+ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request
-{
-    return request;
-}
-
-- (void)startLoading
-{
-    NSURLRequest *orig = [self request];
-    NSMutableURLRequest *req = [[NSMutableURLRequest alloc] initWithURL:[orig URL]];
-    NSString *om = [orig HTTPMethod];
-    [req setHTTPMethod:(om ? om : @"GET")];
-    if ([orig HTTPBody]) [req setHTTPBody:[orig HTTPBody]];
-    id hdrs = [orig allHTTPHeaderFields];
-    if ([hdrs isKindOfClass:[NSDictionary class]]) {
-        NSArray *ks = [(NSDictionary *)hdrs allKeys];
-        for (NSUInteger i = 0; i < [ks count]; i++) {
-            NSString *k = [ks objectAtIndex:i];
-            [req setValue:fd_str([(NSDictionary *)hdrs objectForKey:k]) forHTTPHeaderField:k];
-        }
-    }
-    [req setValue:@"1" forHTTPHeaderField:kMark];
-    [req setTimeoutInterval:20.0];
-
-    NSURLSessionDataTask *task = [[NSURLSession sharedSession]
-        dataTaskWithRequest:req
-          completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
-            if (e) { [self.client URLProtocol:self didFailWithError:e]; return; }
-            NSString *uc = [[orig URL] absoluteString];
-            if (fd_is_capture_url(uc)) {
-                fd_capture_body(uc, d);
-                [self.client URLProtocol:self didReceiveResponse:r cacheStoragePolicy:0];
-                if (d) [self.client URLProtocol:self didLoadData:d];
-                [self.client URLProtocolDidFinishLoading:self];
-                return;
-            }
-            NSString *body = d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] : nil;
-            NSString *u = [[orig URL] absoluteString];
-            fd_process(body, u, ^(NSString *nb) {
-                NSData *outData = nb ? [nb dataUsingEncoding:NSUTF8StringEncoding] : d;
-                NSHTTPURLResponse *nr = nil;
-                if ([r isKindOfClass:[NSHTTPURLResponse class]]) {
-                    NSMutableDictionary *h = [NSMutableDictionary dictionaryWithDictionary:[(NSHTTPURLResponse *)r allHeaderFields]];
-                    [h setObject:[NSString stringWithFormat:@"%lu", (unsigned long)[outData length]] forKey:@"Content-Length"];
-                    nr = [[NSHTTPURLResponse alloc] initWithURL:[r URL]
-                                                     statusCode:[(NSHTTPURLResponse *)r statusCode]
-                                                    HTTPVersion:@"HTTP/1.1"
-                                                   headerFields:h];
-                }
-                [self.client URLProtocol:self didReceiveResponse:(nr ?: r) cacheStoragePolicy:0];
-                if (outData) [self.client URLProtocol:self didLoadData:outData];
-                [self.client URLProtocolDidFinishLoading:self];
-            });
-          }];
-    [task resume];
-}
-
-- (void)stopLoading
-{
-}
-
-@end
 
 /* ---------- 拦截二：NSURLSession completionHandler ---------- */
 
@@ -1242,6 +1208,49 @@ static void fd_install_got_hooks(void)
     fd_log([NSString stringWithFormat:@"GOT 打点完成：%d 个符号，改写 %d 处", g_patch_n, g_patch_hits]);
 }
 
+/* ---------- v40：只改 AFNetworking 的 JSON 反序列化，不碰网络层 ----------
+ * 依据：v39（空壳 + 一个空类）不闪；v38（有 NSURLProtocol 子类、但不注册）点机场就闪。
+ * 说明对方会检查“镜像里有没有 NSURLProtocol 的子类”。所以彻底不建子类、不注册协议，
+ * 改为在 JSON 反序列化返回前修改解析结果——App 拿到的就是合并后的数据。
+ */
+
+static IMP g_orig_ser = NULL;
+
+static id fd_serializer_replacement(id self, SEL _cmd, NSURLResponse *resp, NSData *data, void *err)
+{
+    id out = ((id (*)(id, SEL, id, id, void *))g_orig_ser)(self, _cmd, resp, data, err);
+    if (!out || ![out isKindOfClass:[NSDictionary class]]) return out;
+    NSString *u = [[resp URL] absoluteString];
+    if (!u) return out;
+
+    if (fd_is_capture_url(u)) {
+        fd_capture_obj(u, out);
+        return out;
+    }
+    if (![u containsString:@"/airport/inqueuev5"]) return out;
+
+    NSData *jd = [NSJSONSerialization dataWithJSONObject:out options:0 error:NULL];
+    if (!jd) return out;
+    NSString *body = [[NSString alloc] initWithData:jd encoding:NSUTF8StringEncoding];
+    if (!body) return out;
+    __block NSString *merged = nil;
+    fd_process(body, u, ^(NSString *nb) { merged = nb; });
+    if (!merged) return out;
+    id n = fd_json_parse(merged);
+    return n ? n : out;
+}
+
+static void fd_swizzle_serializer(void)
+{
+    Class cls = objc_getClass("AFJSONResponseSerializer");
+    if (!cls) { fd_log(@"AFJSONResponseSerializer 不存在，跳过"); return; }
+    SEL sel = sel_registerName("responseObjectForResponse:data:error:");
+    Method m = class_getInstanceMethod(cls, sel);
+    if (!m) { fd_log(@"responseObjectForResponse:data:error: 不存在，跳过"); return; }
+    g_orig_ser = method_setImplementation(m, (IMP)fd_serializer_replacement);
+    fd_log([NSString stringWithFormat:@"serializer hooked: %p", (void *)g_orig_ser]);
+}
+
 /* ---------- 入口 ---------- */
 /* ---------- 入口 ---------- */
 
@@ -1250,8 +1259,6 @@ __attribute__((constructor)) static void feeyo_init(void)
 {
     @autoreleasepool {
         fd_log(@"dylib loaded");
-        /* v38：类照旧存在，但**不注册**。二分：确认是不是 registerClass 这一下触发的 */
-        /* [NSURLProtocol registerClass:[VZTQueueProtocol class]]; */
-        /* fd_swizzle_session(); */
+        fd_swizzle_serializer();
     }
 }
